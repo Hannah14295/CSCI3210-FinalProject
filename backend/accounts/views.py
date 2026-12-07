@@ -1,3 +1,5 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth import logout
 from django.db import IntegrityError, transaction
 from rest_framework import serializers, status
 from rest_framework.authtoken.models import Token
@@ -7,7 +9,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
-from .serializers import RegisterSerializer, UserSerializer
+from .serializers import ChangePasswordSerializer, RegisterSerializer, UserSerializer
 
 
 class RegisterView(GenericAPIView):
@@ -56,3 +58,39 @@ class CurrentUserView(RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class LogoutView(GenericAPIView):
+    serializer_class = serializers.Serializer
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if isinstance(request.auth, Token):
+            request.auth.delete()
+        logout(request)
+        return Response({"detail": "You have been logged out."})
+
+
+class ChangePasswordView(GenericAPIView):
+    serializer_class = ChangePasswordSerializer
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        with transaction.atomic():
+            user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            serializer = self.get_serializer(
+                data=request.data,
+                context={"user": user},
+            )
+            serializer.is_valid(raise_exception=True)
+            user.set_password(serializer.validated_data["new_password"])
+            user.save(update_fields=["password"])
+
+            # Require a fresh login after changing the password.
+            Token.objects.filter(user=user).delete()
+
+        return Response({
+            "detail": "Password changed. Please log in with your new password."
+        })

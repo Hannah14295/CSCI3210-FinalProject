@@ -39,11 +39,15 @@ body {
 }
 
 .nav-item {
+  box-sizing: border-box;
+  width: 210px;
+  max-width: 100%;
+  flex-shrink: 0;
   background-color: white;
   color: #493477;
   font-family: Arial, sans-serif;
   font-size: 18px;
-  padding: 10px 50px;
+  padding: 10px 20px;
   border: 2px solid #493477;
   border-radius: 12px;
   cursor: pointer;

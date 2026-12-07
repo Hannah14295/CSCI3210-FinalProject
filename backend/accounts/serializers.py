@@ -37,3 +37,34 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         # create_user hashes the password and creates a regular, non-staff user.
         return User.objects.create_user(**validated_data)
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=128,
+    )
+    new_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=128,
+    )
+    confirm_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, max_length=128,
+    )
+
+    def validate(self, attrs):
+        user = self.context["user"]
+
+        if not user.check_password(attrs["current_password"]):
+            raise serializers.ValidationError({"current_password": "Your current password is incorrect."})
+
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "The new passwords do not match."})
+
+        if user.check_password(attrs["new_password"]):
+            raise serializers.ValidationError({"new_password": "Choose a different password."})
+
+        try:
+            validate_password(attrs["new_password"], user=user)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"new_password": error.messages})
+
+        return attrs

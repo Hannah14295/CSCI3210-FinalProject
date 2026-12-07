@@ -49,3 +49,7 @@ export type Participant = z.infer<typeof participantSchema>;
 export type Race = z.infer<typeof raceSchema>;
 export type Paragraph = z.infer<typeof paragraphSchema>;
 export type Result = z.infer<typeof resultSchema>;
+export const messageSchema = z.object({
+  detail: z.string(),
+});
+export const passwordChangeSchema = messageSchema;

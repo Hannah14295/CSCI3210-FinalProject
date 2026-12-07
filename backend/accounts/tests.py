@@ -85,3 +85,103 @@ class AuthenticationTests(APITestCase):
         for _ in range(30):
             self.assertEqual(self.client.post(reverse("login"), {}).status_code, 400)
         self.assertEqual(self.client.post(reverse("login"), {}).status_code, 429)
+
+
+class ChangePasswordTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.old_password = "River!Track-49-Lantern"
+        self.new_password = "Cloud!Meadow-82-Copper"
+        self.user = User.objects.create_user(
+            username="passwordplayer", password=self.old_password,
+        )
+        self.token = Token.objects.create(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
+        self.payload = {
+            "current_password": self.old_password,
+            "new_password": self.new_password,
+            "confirm_password": self.new_password,
+        }
+
+    def test_change_requires_authentication(self):
+        self.client.credentials()
+        response = self.client.post(reverse("change-password"), self.payload)
+        self.assertEqual(response.status_code, 401)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.old_password))
+
+    def test_login_page_can_verify_credentials_then_change_password(self):
+        self.client.credentials()
+        login = self.client.post(reverse("login"), {
+            "username": self.user.username,
+            "password": self.old_password,
+        })
+        self.assertEqual(login.status_code, 200)
+        key = login.data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {key}")
+        response = self.client.post(reverse("change-password"), self.payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(key=key).exists())
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.new_password))
+
+    def test_invalid_changes_preserve_password_and_token(self):
+        cases = [
+            ({"current_password": "wrong"}, "current_password"),
+            ({"confirm_password": "different"}, "confirm_password"),
+            ({"new_password": "123", "confirm_password": "123"}, "new_password"),
+            ({"new_password": self.old_password,
+              "confirm_password": self.old_password}, "new_password"),
+        ]
+        for changes, field in cases:
+            with self.subTest(field=field):
+                response = self.client.post(
+                    reverse("change-password"), {**self.payload, **changes},
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(field, response.data)
+                self.user.refresh_from_db()
+                self.assertTrue(self.user.check_password(self.old_password))
+                self.assertTrue(Token.objects.filter(key=self.token.key).exists())
+
+    def test_success_hashes_password_revokes_token_and_allows_new_login(self):
+        other_user = User.objects.create_user(username="otherplayer")
+        other_token = Token.objects.create(user=other_user)
+        response = self.client.post(reverse("change-password"), self.payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.data), {"detail"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.new_password))
+        self.assertFalse(self.user.check_password(self.old_password))
+        self.assertNotEqual(self.user.password, self.new_password)
+        self.assertFalse(Token.objects.filter(key=self.token.key).exists())
+        self.assertTrue(Token.objects.filter(key=other_token.key).exists())
+        self.assertEqual(self.client.get(reverse("current-user")).status_code, 401)
+
+        self.client.credentials()
+        for password, expected_status in [(self.old_password, 400), (self.new_password, 200)]:
+            response = self.client.post(reverse("login"), {
+                "username": self.user.username, "password": password,
+            })
+            self.assertEqual(response.status_code, expected_status)
+
+
+class LogoutTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_logout_revokes_only_the_current_users_token(self):
+        first = User.objects.create_user(username="firstplayer")
+        second = User.objects.create_user(username="secondplayer")
+        first_token = Token.objects.create(user=first)
+        second_token = Token.objects.create(user=second)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {first_token.key}")
+        response = self.client.post(reverse("logout"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(key=first_token.key).exists())
+        self.assertTrue(Token.objects.filter(key=second_token.key).exists())
+        self.assertEqual(self.client.get(reverse("current-user")).status_code, 401)
+
+    def test_logout_requires_authentication(self):
+        response = self.client.post(reverse("logout"))
+        self.assertEqual(response.status_code, 401)

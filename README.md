@@ -16,4 +16,6 @@
 
 
 ## Final Project Features
-1. Ability to view the password text
+1. View the password text
+2. Change player password
+3. Sign out button on the main page
