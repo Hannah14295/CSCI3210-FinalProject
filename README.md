@@ -13,3 +13,7 @@
 ## TypeRacer
 
 **[Open the game](https://hannah14295.github.io/CSCI3210-Midterm/)**
+
+
+## Final Project Features
+1. Ability to view the password text

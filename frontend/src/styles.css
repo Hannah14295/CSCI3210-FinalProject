@@ -189,7 +189,7 @@ td {
 }
 
 /* Main login or registration button */
-.auth-panel form button {
+.auth-panel form > button {
   width: 100%;
   padding: 12px;
 
@@ -200,6 +200,42 @@ td {
   font: inherit;
   font-weight: bold;
   cursor: pointer;
+}
+
+.password-field {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.auth-panel .password-field input {
+  display: block;
+  margin: 0;
+  padding-right: 52px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #493477;
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  background: #e8e5ff;
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid #493477;
+  outline-offset: 2px;
 }
 
 /* create account button */
