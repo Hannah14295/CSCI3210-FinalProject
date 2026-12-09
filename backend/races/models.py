@@ -23,6 +23,18 @@ class Paragraph(models.Model):
         return self.title
 
 
+class DailyChallenge(models.Model):
+    date = models.DateField(unique=True)
+    paragraph = models.ForeignKey(
+        Paragraph,
+        on_delete=models.PROTECT,
+        related_name="daily_challenge",
+    )
+
+    def __str__(self):
+        return f"Daily challenge: {self.date}"
+
+
 class Race(models.Model):
     """A race links a passage and a host to a saved race status."""
 

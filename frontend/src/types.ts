@@ -17,6 +17,10 @@ export const raceSchema = z.object({
   started_at: z.string().nullable(), server_time: z.string(), next_race_id: z.number().nullable(), participants: z.array(participantSchema),
 });
 export const paragraphSchema = z.object({ id: z.number(), title: z.string(), text: z.string() });
+export const dailyChallengeSchema = z.object({
+  date: z.string(),
+  paragraph: paragraphSchema,
+});
 export const resultSchema = z.object({
   rank: z.number(), id: z.number(), race: z.number(), player: userSchema,
   wpm: decimalSchema, accuracy: decimalSchema.nullable(), elapsed_seconds: decimalSchema, finished_at: z.string(),

@@ -4,6 +4,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
+from rest_framework.views import APIView
 from django.db.models import F, Max, Window
 from django.db.models.functions import RowNumber
 
@@ -108,3 +109,15 @@ class LeaderboardViewSet(mixins.ListModelMixin, GenericViewSet):
         return queryset.annotate(
             rank=Window(expression=RowNumber(), order_by=ordering),
         ).order_by(*fields)
+
+
+class DailyChallengeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        challenge = services.get_daily_challenge()
+
+        return Response({
+            "date": challenge.date.isoformat(),
+            "paragraph": ParagraphSerializer(challenge.paragraph).data,
+        })

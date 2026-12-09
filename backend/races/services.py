@@ -6,9 +6,9 @@ from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError, NotFound
 
-from .models import Race, RaceParticipant
+from .models import DailyChallenge, Paragraph, Race, RaceParticipant
 from .events import broadcast, broadcast_race_state
 from .typing import typing_metrics, text_difference, calculate_wpm
 
@@ -150,3 +150,21 @@ def update_typing(*, race_id, player_id, text):
             race.save(update_fields=["status"])
         transaction.on_commit(partial(broadcast_race_state, race.pk))
     return payload
+
+
+def get_daily_challenge():
+    today = timezone.localdate()
+    # Reuse today's saved passage if it already exists.
+    challenge = DailyChallenge.objects.select_related("paragraph").filter(date=today).first()
+    if challenge is not None:
+        return challenge
+    # Query the whole passage library, including newly added passages.
+    paragraph = Paragraph.objects.order_by("?").first()
+    if paragraph is None:
+        raise NotFound("No passages are available for a daily challenge.")
+    # The unique date also handles two people requesting it simultaneously.
+    challenge, _ = DailyChallenge.objects.get_or_create(
+        date=today,
+        defaults={"paragraph": paragraph},
+    )
+    return challenge

@@ -7,7 +7,7 @@ import { Leaderboard } from './components/Leaderboard';
 import { JoinInvitation } from './components/JoinInvitation';
 import { invitedRace } from './raceInvite';
 import { ApiError, describeError, request } from './api';
-import { messageSchema } from './types';
+import { dailyChallengeSchema, messageSchema, raceSchema } from './types';
 import { Notice } from './components/Notice';
 
 export default function App() {
@@ -15,6 +15,8 @@ export default function App() {
   const [tab, setTab] = useState<'arena' | 'leaderboard'>('arena');
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+  const [startingDailyChallenge, setStartingDailyChallenge] = useState(false);
+  const [dailyChallengeError, setDailyChallengeError] = useState('');
   const [raceId, setRaceId] = useState<number | null>(null);
   const [inviteId, setInviteId] = useState(() => invitedRace(window.location.hash));
   const clearInvite = useCallback(() => {
@@ -22,6 +24,22 @@ export default function App() {
     if (invitedRace(window.location.hash)) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }, []);
   const enterInvite = useCallback((id: number) => { setRaceId(id); clearInvite(); }, [clearInvite]);
+  async function startDailyChallenge() {
+    setStartingDailyChallenge(true);
+    setDailyChallengeError('');
+    try {
+      const challenge = await request('daily-challenge/', dailyChallengeSchema, token);
+      const race = await request('races/', raceSchema, token, {
+        method: 'POST',
+        body: { paragraph: challenge.paragraph.id },
+      });
+      setRaceId(race.id);
+    } catch (problem) {
+      setDailyChallengeError(describeError(problem));
+    } finally {
+      setStartingDailyChallenge(false);
+    }
+  }
   async function logOut() {
     setLoggingOut(true);
     setLogoutError('');
@@ -51,6 +69,16 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
+        {user && tab === 'arena' && !raceId && !inviteId && (
+          <button
+            type="button"
+            className="daily-challenge-button"
+            disabled={startingDailyChallenge || loggingOut}
+            onClick={() => void startDailyChallenge()}
+          >
+            {startingDailyChallenge ? 'Please wait…' : 'Complete daily challenge'}
+          </button>
+        )}
         <button
           className="brand"
           aria-label="TypeRacer home"
@@ -88,6 +116,7 @@ export default function App() {
       </header>
       <main id="main">
         <Notice message={logoutError} />
+        <Notice message={dailyChallengeError} />
         {checking ? (
           <div className="empty" role="status">
             Checking your account…
