@@ -7,7 +7,7 @@ from rest_framework.authtoken.models import Token
 
 from config.asgi import application
 from .models import Paragraph, Race, RaceParticipant
-from .services import create_rematch, start_race
+from .services import create_rematch, rename_race, start_race
 
 
 @override_settings(RACE_COUNTDOWN_SECONDS=0)
@@ -66,6 +66,24 @@ class RaceWebSocketTests(TransactionTestCase):
             await first.disconnect()
             await second.disconnect()
             await isolated.disconnect()
+
+    async def test_renamed_room_is_broadcast_to_both_players(self):
+        host = self.communicator()
+        guest = self.communicator()
+        try:
+            await self.authenticate(host, self.token)
+            await self.authenticate(guest, self.other_token)
+            await database_sync_to_async(rename_race)(
+                race_id=self.race.pk, player=self.player, name="Weekend racers",
+            )
+            host_update = await host.receive_json_from()
+            guest_update = await guest.receive_json_from()
+            self.assertEqual(host_update["type"], "race.updated")
+            self.assertEqual(host_update["race"]["name"], "Weekend racers")
+            self.assertEqual(guest_update["race"]["name"], "Weekend racers")
+        finally:
+            await host.disconnect()
+            await guest.disconnect()
 
     async def test_admin_session_can_authenticate_without_token(self):
         socket = self.communicator(extra_headers=[(b"cookie", self.cookie)])

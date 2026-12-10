@@ -9,7 +9,10 @@ from django.db.models import F, Max, Window
 from django.db.models.functions import RowNumber
 
 from .models import Paragraph, Race, RaceParticipant
-from .serializers import ParagraphSerializer, RaceSerializer, RaceParticipantSerializer, LeaderboardSerializer, PersonalBestSerializer
+from .serializers import (
+    ParagraphSerializer, RaceSerializer, RaceParticipantSerializer,
+    LeaderboardSerializer, PersonalBestSerializer, RenameRaceSerializer,
+)
 from . import services
 
 
@@ -32,6 +35,9 @@ class RaceViewSet(
     queryset = Race.objects.select_related("host", "paragraph").prefetch_related("participants__player")
 
     def get_serializer_class(self):
+        if self.action == "rename":
+            return RenameRaceSerializer
+
         if self.action in ("join", "start", "rematch"):
             return serializers.Serializer  # These actions take no body fields.
         return super().get_serializer_class()
@@ -68,6 +74,17 @@ class RaceViewSet(
         race, created = services.create_rematch(race_id=pk, player=request.user)
         return Response(RaceSerializer(race).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"])
+    def rename(self, request, pk=None):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        race = services.rename_race(
+            race_id=pk,
+            player=request.user,
+            name=serializer.validated_data["name"],
+        )
+        return Response(RaceSerializer(race).data)
 
 
 class LeaderboardPagination(PageNumberPagination):

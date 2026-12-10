@@ -43,6 +43,7 @@ class Race(models.Model):
         RUNNING = "running", "Running"
         FINISHED = "finished", "Finished"
 
+    name = models.CharField(max_length=80, blank=True, default="")
     paragraph = models.ForeignKey(
         Paragraph,
         on_delete=models.PROTECT,

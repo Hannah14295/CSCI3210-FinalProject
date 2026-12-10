@@ -77,7 +77,7 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
     <section className="rooms-section"><div className="section-heading"><div><h2>Last 10 rooms</h2></div><button className="button subtle" disabled={loading || busy} onClick={() => setRefresh(value => value + 1)}>↻ Refresh</button></div>
       {loading ? <p className="muted" role="status">Loading rooms…</p> : !races.length ? <div className="empty">The track is quiet. Create the first race.</div> : <div className="rooms-list">{races.map(race => {
         const joined = race.participants.some(entry => entry.player.id === user?.id);
-        return <div className="room-row" key={race.id}><span className="room-id">#{race.id}</span><div className="room-info"><strong>{race.host.username}’s race</strong><span>{race.participants.length} {race.participants.length === 1 ? 'racer' : 'racers'}</span></div><span className={`status-tag ${race.status}`}>{race.status}</span><button className="button subtle" disabled={busy || (!joined && race.status !== 'waiting')} onClick={() => enter(race)}>{joined ? 'Open room →' : race.status === 'waiting' ? 'Join →' : 'Closed'}</button></div>;
+        return <div className="room-row" key={race.id}><span className="room-id">#{race.id}</span><div className="room-info"><strong>{race.name || `${race.host.username}’s race`}</strong><span>{race.participants.length} {race.participants.length === 1 ? 'racer' : 'racers'}</span></div><span className={`status-tag ${race.status}`}>{race.status}</span><button className="button subtle" disabled={busy || (!joined && race.status !== 'waiting')} onClick={() => enter(race)}>{joined ? 'Open room →' : race.status === 'waiting' ? 'Join →' : 'Closed'}</button></div>;
       })}</div>}
     </section>
   </div>;

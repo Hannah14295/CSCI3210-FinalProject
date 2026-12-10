@@ -190,6 +190,39 @@
 .arena .empty { padding: 24px 0; color: var(--arena-muted); text-align: center; }
 .arena .rooms-section > .input-help { margin: 20px 0 0; }
 
+.room-name-section { margin-bottom: 24px; }
+
+.room-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-rename-form { margin-top: 16px; }
+
+.arena .button.room-name-saved { background: #237443; color: white; }
+.arena .button.room-name-saved:hover { background: #1b5c35; }
+
+.room-name-confirmation {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.room-rename-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.room-rename-controls input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
 /* Inside a race: simple progress bars, statistics, and a focused typing area. */
 .race-room .room-heading { margin-bottom: 24px; font-size: 13px; }
 .race-room .text-button.back,

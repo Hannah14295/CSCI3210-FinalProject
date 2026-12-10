@@ -52,8 +52,8 @@ class RaceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Race
-        fields = ["id", "paragraph", "paragraph_text", "host", "status", "created_at", "started_at", "server_time", "next_race_id", "participants"]
-        read_only_fields = ["id", "paragraph_text", "host", "status", "created_at", "started_at", "server_time", "next_race_id", "participants"]
+        fields = ["id", "name", "paragraph", "paragraph_text", "host", "status", "created_at", "started_at", "server_time", "next_race_id", "participants"]
+        read_only_fields = ["id", "name", "paragraph_text", "host", "status", "created_at", "started_at", "server_time", "next_race_id", "participants"]
 
 
 class LeaderboardSerializer(serializers.ModelSerializer):
@@ -73,3 +73,11 @@ class PersonalBestSerializer(serializers.Serializer):
 
     def get_player(self, row):
         return {"id": row["player_id"], "username": row["player__username"]}
+
+
+class RenameRaceSerializer(serializers.Serializer):
+    name = serializers.CharField(
+        max_length=80,
+        allow_blank=False,
+        trim_whitespace=True,
+    )

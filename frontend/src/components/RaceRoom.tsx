@@ -71,6 +71,9 @@ function ConnectedRace({ raceId, token, playerId, onBack, onEnter }: { raceId: n
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [roomName, setRoomName] = useState('');
+  const [editingRoomName, setEditingRoomName] = useState(false);
+  const [savedRoomName, setSavedRoomName] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -108,6 +111,34 @@ function ConnectedRace({ raceId, token, playerId, onBack, onEnter }: { raceId: n
     return () => window.clearInterval(timer);
   }, [race?.status, race?.started_at, finished]);
   useEffect(() => { if (canType) input.current?.focus(); }, [canType]);
+  useEffect(() => { setRoomName(race?.name ?? ''); }, [race?.name]);
+  useEffect(() => {
+    if (savedRoomName === null) return;
+    const timer = window.setTimeout(() => setSavedRoomName(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [savedRoomName]);
+  async function renameRoom() {
+    const name = roomName.trim();
+    if (!name) {
+      setActionError('Enter a room name.');
+      return;
+    }
+    setBusy(true);
+    setActionError('');
+    try {
+      const updatedRace = await request(`races/${raceId}/rename/`, raceSchema, token, {
+        method: 'POST',
+        body: { name },
+      });
+      applyRace(updatedRace);
+      setSavedRoomName(updatedRace.name);
+      setEditingRoomName(false);
+    } catch (problem) {
+      setActionError(describeError(problem));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function start() {
     setBusy(true); setActionError('');
     try { applyRace(await request(`races/${raceId}/start/`, raceSchema, token, { method: 'POST' })); }
@@ -129,8 +160,85 @@ function ConnectedRace({ raceId, token, playerId, onBack, onEnter }: { raceId: n
   }
   return <div className="arena race-room">
     <div className="room-heading"><button className="text-button back" onClick={onBack}>← Race lobby</button><span className={`connection ${connection}`} role="status"><i />{connection === 'connected' ? 'Live connection' : connection}</span></div>
-    <div className="page-heading"><div><span className="eyebrow">ROOM #{raceId}</span><h1>{finished ? 'Across the line.' : race?.status === 'running' ? 'Make every key count.' : 'Your starting line.'}</h1><p className="muted">{race ? `Hosted by ${race.host.username} · ${race.participants.length} ${race.participants.length === 1 ? 'racer' : 'racers'}` : 'Connecting to your race…'}</p></div><div className="room-share-actions"><button className="button subtle" onClick={copy}>{copied ? 'ID copied ✓' : `Copy race ID #${raceId}`}</button><button className="button subtle" onClick={shareLink}>{linkCopied ? 'Link copied ✓' : 'Share link'}</button></div></div>
+    <div className="page-heading">
+      <div className="room-title">
+        <span className="eyebrow">ROOM #{raceId}</span>
+        <h1>{race ? race.name || `${race.host.username}’s race` : 'Race room'}</h1>
+        <p className="muted">
+          {race ? `Hosted by ${race.host.username} · ${race.participants.length} ${race.participants.length === 1 ? 'racer' : 'racers'}` : 'Connecting to your race…'}
+        </p>
+      </div>
+      <div className="room-share-actions">
+          {race && race.host.id === playerId && !editingRoomName && (
+            <button
+              type="button"
+              className={`button ${savedRoomName === race.name ? 'room-name-saved' : 'primary'}`}
+              disabled={busy}
+              onClick={() => {
+                setRoomName(race.name || `${race.host.username}’s race`);
+                setSavedRoomName(null);
+                setActionError('');
+                setEditingRoomName(true);
+              }}
+            >
+              {savedRoomName === race.name ? 'Room name saved' : 'Change room name'}
+            </button>
+          )}
+        <button className="button subtle" onClick={copy}>{copied ? 'ID copied ✓' : `Copy race ID #${raceId}`}</button>
+        <button className="button subtle" onClick={shareLink}>{linkCopied ? 'Link copied ✓' : 'Share link'}</button>
+      </div>
+    </div>
     <Notice message={error || actionError} />
+    {race && (editingRoomName || savedRoomName === race.name) && (
+      <div className="room-name-section">
+        {race.host.id === playerId && editingRoomName && (
+          <form
+            className="room-rename-form"
+            aria-busy={busy}
+            onSubmit={event => {
+              event.preventDefault();
+              void renameRoom();
+            }}
+          >
+            <label htmlFor="room-name">New room name</label>
+            <div className="room-rename-controls">
+              <input
+                id="room-name"
+                type="text"
+                maxLength={80}
+                required
+                autoFocus
+                value={roomName}
+                disabled={busy}
+                onChange={event => setRoomName(event.target.value)}
+              />
+              <button
+                type="submit"
+                className="button primary"
+                disabled={busy || !roomName.trim() || roomName.trim() === race.name}
+              >
+                {busy ? 'Saving…' : 'Save room name'}
+              </button>
+              <button
+                type="button"
+                className="button subtle"
+                disabled={busy}
+                onClick={() => {
+                  setRoomName(race.name);
+                  setActionError('');
+                  setEditingRoomName(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+        {savedRoomName === race.name && (
+          <span className="room-name-confirmation" role="status">Room name saved</span>
+        )}
+      </div>
+    )}
     <RaceMusic playing={canType} />
     {(connection === 'disconnected' || connection === 'reconnecting') && <button className="button dark" onClick={reconnect}>Reconnect to race</button>}
     {race && <>

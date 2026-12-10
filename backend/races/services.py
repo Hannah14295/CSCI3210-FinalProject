@@ -168,3 +168,23 @@ def get_daily_challenge():
         defaults={"paragraph": paragraph},
     )
     return challenge
+
+
+@transaction.atomic
+def rename_race(*, race_id, player, name):
+    race = get_object_or_404(
+        Race.objects.select_for_update(),
+        pk=race_id,
+    )
+
+    if race.host_id != player.pk:
+        raise PermissionDenied("Only the host can rename this room.")
+
+    race.name = name
+    race.save(update_fields=["name"])
+
+    transaction.on_commit(
+        partial(broadcast_race_state, race.pk)
+    )
+
+    return race

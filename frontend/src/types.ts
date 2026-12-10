@@ -12,6 +12,7 @@ export const participantSchema = z.object({
   elapsed_seconds: decimalSchema.nullable(), wpm: decimalSchema.nullable(), accuracy: decimalSchema.nullable(),
 });
 export const raceSchema = z.object({
+  name: z.string(),
   id: z.number(), paragraph: z.number(), paragraph_text: z.string(), host: userSchema,
   status: z.enum(['waiting', 'running', 'finished']), created_at: z.string(),
   started_at: z.string().nullable(), server_time: z.string(), next_race_id: z.number().nullable(), participants: z.array(participantSchema),
