@@ -4,6 +4,7 @@ import { describeError, request } from '../api';
 import { messageSchema, pageSchema, paragraphSchema, participantSchema, raceSchema } from '../types';
 import type { Paragraph, Race } from '../types';
 import { Notice } from './Notice';
+import { filterPassages } from '../passageSearch';
 import { passageDifficulty } from '../passageDifficulty';
 
 export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
@@ -12,6 +13,7 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   const [races, setRaces] = useState<Race[]>([]);
   const [selection, setSelection] = useState('');
   const [difficulty, setDifficulty] = useState('all');
+  const [search, setSearch] = useState('');
   const [joinId, setJoinId] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -75,28 +77,44 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
     if (race.participants.some(entry => entry.player.id === user?.id)) onEnter(race.id);
     else void act(async () => { await request(`races/${race.id}/join/`, participantSchema, token, { method: 'POST' }); return race.id; });
   }
-  const passage = paragraphs.find(item => item.id === Number(selection));
-  const choices = paragraphs.filter(item => difficulty === 'all' || passageDifficulty(item.text) === difficulty);
+  const choices = filterPassages(paragraphs, search).filter(
+    passage => difficulty === 'all' || passageDifficulty(passage.text) === difficulty,
+  );
+  const passage = choices.find(item => item.id === Number(selection)) || choices[0];
+  const selectedId = passage ? String(passage.id) : '';
   return <div className="arena lobby">
     <div className="page-heading"><div><h1>Ready to play?</h1><p className="muted">Choose your own room or join another player's room.</p></div></div>
     <Notice message={error} />
     <div className="lobby-grid">
       <section className="panel create-panel"><span className="section-number">01 / CREATE</span><h2>Set the pace.</h2><p className="muted">Choose a passage. You’ll be the host and the first racer.</p>
-        <form onSubmit={e => { e.preventDefault(); void act(async () => (await request('races/', raceSchema, token, { method: 'POST', body: { paragraph: Number(selection) } })).id); }}>
+        <form onSubmit={e => { e.preventDefault(); if (!passage) return; void act(async () => (await request('races/', raceSchema, token, { method: 'POST', body: { paragraph: passage.id } })).id); }}>
+          <label htmlFor="passage-search">Search passages</label>
+          <input
+            id="passage-search"
+            type="search"
+            placeholder="Search by title or passage text"
+            value={search}
+            disabled={busy}
+            onChange={event => setSearch(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') event.preventDefault();
+            }}
+            aria-describedby="passage-search-results"
+          />
           <label htmlFor="difficulty-select">Difficulty by length</label>
           <select id="difficulty-select" value={difficulty} disabled={loading || busy} onChange={e => {
-            const next = e.target.value;
-            setDifficulty(next);
-            const available = paragraphs.filter(item => next === 'all' || passageDifficulty(item.text) === next);
-            setSelection(available.some(item => String(item.id) === selection) ? selection : String(available[0]?.id || ''));
+            setDifficulty(e.target.value);
           }}>
             <option value="all">All lengths</option><option value="short">Short · up to 300 characters</option><option value="medium">Medium · 301–500 characters</option><option value="long">Long · 501+ characters</option>
           </select>
           <label htmlFor="passage-select">Typing passage</label>
-          <select id="passage-select" value={selection} required disabled={loading || busy || !choices.length} onChange={e => setSelection(e.target.value)}>{choices.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
-          <div className="passage-preview">{loading ? 'Loading passages…' : passage?.text || 'No passages in this length category.'}</div>
+          <select id="passage-select" value={selectedId} required disabled={loading || busy || !choices.length} onChange={e => setSelection(e.target.value)}>{choices.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+          <p className="input-help" id="passage-search-results" role="status">
+            {loading ? 'Loading passages…' : `${choices.length} matching ${choices.length === 1 ? 'passage' : 'passages'}`}
+          </p>
+          <div className="passage-preview">{loading ? 'Loading passages…' : passage?.text || 'No passages match your search and length filter.'}</div>
           <div className="passage-meta"><span>{passage ? Array.from(passage.text).length : 0} characters</span></div>
-          <button className="button primary wide" disabled={loading || busy || !selection}>{busy ? 'Please wait…' : 'Create a race →'}</button>
+          <button className="button primary wide" disabled={loading || busy || !passage}>{busy ? 'Please wait…' : 'Create a race →'}</button>
         </form>
       </section>
       <section className="panel join-panel"><span className="section-number">02 / JOIN</span><h2>Got a race ID?</h2><p className="muted">Enter a friend’s room number to join their starting grid.</p>

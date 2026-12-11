@@ -37,6 +37,10 @@ class ParagraphViewSet(ModelViewSet):
             queryset = queryset.filter(Q(created_by__isnull=True) | Q(created_by=user))
         else:
             queryset = queryset.filter(created_by__isnull=True)
+        if self.action == "list":
+            search = self.request.query_params.get("search", "").strip()
+            if search:
+                queryset = queryset.filter(Q(title__icontains=search) | Q(text__icontains=search))
         if self.action in ("update", "partial_update", "destroy"):
             queryset = queryset.select_related(None).select_for_update()
         return queryset

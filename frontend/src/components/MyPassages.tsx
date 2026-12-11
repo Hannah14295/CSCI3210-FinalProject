@@ -13,6 +13,9 @@ export function MyPassages() {
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [total, setTotal] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -21,12 +24,22 @@ export function MyPassages() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setSearchQuery(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    request(`paragraphs/?mine=true&page=${page}`, pageSchema(paragraphSchema), token, {
+    const params = new URLSearchParams({ mine: 'true', page: String(page), search: searchQuery });
+    request(`paragraphs/?${params}`, pageSchema(paragraphSchema), token, {
       signal: controller.signal,
     }).then(result => {
       setPassages(result.results);
+      setTotal(result.count);
       setHasNext(result.next !== null);
     }).catch(problem => {
       if (!controller.signal.aborted) setError(describeError(problem));
@@ -34,7 +47,7 @@ export function MyPassages() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [token, page, refresh]);
+  }, [token, page, refresh, searchQuery]);
 
   function clearForm() {
     setEditingId(null);
@@ -135,8 +148,18 @@ export function MyPassages() {
         </section>
         <section className="panel" aria-labelledby="saved-passages-title">
           <h2 id="saved-passages-title">Your saved passages</h2>
+          <label htmlFor="my-passage-search">Search your passages</label>
+          <input
+            id="my-passage-search"
+            type="search"
+            placeholder="Search by title or passage text"
+            value={search}
+            disabled={busy}
+            onChange={event => setSearch(event.target.value)}
+          />
+          {!loading && <p className="input-help" role="status">{total} {searchQuery ? 'matching' : 'saved'} {total === 1 ? 'passage' : 'passages'}</p>}
           {loading ? <p role="status">Loading passages…</p> : passages.length === 0 ? (
-            <p className="muted">No custom passages yet. Create your first one using the form.</p>
+            <p className="muted">{searchQuery ? 'No passages match your search. Try another title or phrase.' : 'No custom passages yet. Create your first one using the form.'}</p>
           ) : (
             <div className="saved-passages-list">
               {passages.map(passage => (
