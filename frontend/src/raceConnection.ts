@@ -2,7 +2,7 @@ import type { Race } from './types';
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
-const terminalCodes = new Set([1008, 1009, 4401, 4403]);
+const terminalCodes = new Set([1008, 1009, 4401, 4403, 4404]);
 
 /** Recover transient interruptions; authentication/access failures require user action. */
 export function createRaceConnection(options: {

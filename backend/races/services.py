@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError, NotFound
 
 from .models import DailyChallenge, Paragraph, Race, RaceParticipant
-from .events import broadcast, broadcast_race_state
+from .events import broadcast, broadcast_race_state, broadcast_race_deleted
 from .typing import typing_metrics, text_difference, calculate_wpm
 
 
@@ -28,7 +28,7 @@ def create_race(*, host, paragraph):
 
 @transaction.atomic
 def join_race(*, race_id, player):
-    race = get_object_or_404(Race.objects.select_for_update(), pk=race_id)
+    race = get_object_or_404(Race.objects.filter(is_deleted=False).select_for_update(), pk=race_id)
     if race.status != Race.Status.WAITING:
         raise RaceConflict("You can only join a waiting race.")
     participant, created = RaceParticipant.objects.get_or_create(race=race, player=player)
@@ -39,12 +39,12 @@ def join_race(*, race_id, player):
 
 @transaction.atomic
 def create_rematch(*, race_id, player):
-    previous = get_object_or_404(Race.objects.select_for_update(), pk=race_id)
+    previous = get_object_or_404(Race.objects.filter(is_deleted=False).select_for_update(), pk=race_id)
     if previous.host_id != player.pk:
         raise PermissionDenied("Only the host can create the next race.")
     if previous.status != Race.Status.FINISHED:
         raise RaceConflict("Everyone must finish before racing again.")
-    if previous.next_race_id:
+    if previous.next_race_id and not previous.next_race.is_deleted:
         return previous.next_race, False
     race = Race.objects.create(
         host_id=previous.host_id, paragraph_id=previous.paragraph_id,
@@ -63,7 +63,7 @@ def create_rematch(*, race_id, player):
 
 @transaction.atomic
 def set_ready(*, race_id, player, ready):
-    race = get_object_or_404(Race.objects.select_for_update(), pk=race_id)
+    race = get_object_or_404(Race.objects.filter(is_deleted=False).select_for_update(), pk=race_id)
     if race.status != Race.Status.WAITING:
         raise RaceConflict("Readiness can only change in a waiting room.")
     participant = race.participants.filter(player=player).first()
@@ -77,7 +77,7 @@ def set_ready(*, race_id, player, ready):
 
 @transaction.atomic
 def start_race(*, race_id, player):
-    race = get_object_or_404(Race.objects.select_for_update(), pk=race_id)
+    race = get_object_or_404(Race.objects.filter(is_deleted=False).select_for_update(), pk=race_id)
     if race.host_id != player.pk:
         raise PermissionDenied("Only the host can start this race.")
     if race.status != Race.Status.WAITING:
@@ -94,7 +94,7 @@ def start_race(*, race_id, player):
 
 @transaction.atomic
 def update_typing(*, race_id, player_id, text):
-    race = get_object_or_404(Race.objects.select_for_update(), pk=race_id)
+    race = get_object_or_404(Race.objects.filter(is_deleted=False).select_for_update(), pk=race_id)
     if race.status != Race.Status.RUNNING or race.started_at is None or not race.race_text:
         raise RaceConflict("Start a waiting race through the API before typing.")
     if not isinstance(text, str) or len(text) > min(2000, len(race.race_text)):
@@ -173,7 +173,7 @@ def get_daily_challenge():
 @transaction.atomic
 def rename_race(*, race_id, player, name):
     race = get_object_or_404(
-        Race.objects.select_for_update(),
+        Race.objects.filter(is_deleted=False).select_for_update(),
         pk=race_id,
     )
 
@@ -188,3 +188,17 @@ def rename_race(*, race_id, player, name):
     )
 
     return race
+
+
+@transaction.atomic
+def delete_race(*, race_id, player):
+    race = get_object_or_404(
+        Race.objects.filter(is_deleted=False).select_for_update(), pk=race_id,
+    )
+
+    if race.host_id != player.pk:
+        raise PermissionDenied("Only the host can delete this room.")
+
+    race.is_deleted = True
+    race.save(update_fields=["is_deleted"])
+    transaction.on_commit(partial(broadcast_race_deleted, race.pk))

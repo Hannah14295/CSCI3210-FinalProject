@@ -17,6 +17,7 @@ export default function App() {
   const [logoutError, setLogoutError] = useState('');
   const [startingDailyChallenge, setStartingDailyChallenge] = useState(false);
   const [dailyChallengeError, setDailyChallengeError] = useState('');
+  const [roomNotice, setRoomNotice] = useState('');
   const [raceId, setRaceId] = useState<number | null>(null);
   const [inviteId, setInviteId] = useState(() => invitedRace(window.location.hash));
   const clearInvite = useCallback(() => {
@@ -24,6 +25,15 @@ export default function App() {
     if (invitedRace(window.location.hash)) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }, []);
   const enterInvite = useCallback((id: number) => { setRaceId(id); clearInvite(); }, [clearInvite]);
+  const roomDeleted = useCallback((message: string) => {
+    setRaceId(null);
+    clearInvite();
+    setTab('arena');
+    setRoomNotice(message);
+  }, [clearInvite]);
+  useEffect(() => {
+    if (raceId !== null) setRoomNotice('');
+  }, [raceId]);
   async function startDailyChallenge() {
     setStartingDailyChallenge(true);
     setDailyChallengeError('');
@@ -117,6 +127,7 @@ export default function App() {
       <main id="main">
         <Notice message={logoutError} />
         <Notice message={dailyChallengeError} />
+        {roomNotice && <p role="status">{roomNotice}</p>}
         {checking ? (
           <div className="empty" role="status">
             Checking your account…
@@ -139,6 +150,7 @@ export default function App() {
             raceId={raceId}
             onBack={() => setRaceId(null)}
             onEnter={setRaceId}
+            onDeleted={roomDeleted}
           />
         ) : (
           <Lobby onEnter={setRaceId} />

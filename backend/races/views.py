@@ -32,7 +32,11 @@ class RaceViewSet(
 ):
     serializer_class = RaceSerializer
     permission_classes = [IsAuthenticated]
-    queryset = Race.objects.select_related("host", "paragraph").prefetch_related("participants__player")
+    queryset = (
+        Race.objects.filter(is_deleted=False)
+        .select_related("host", "paragraph")
+        .prefetch_related("participants__player")
+    )
 
     def get_serializer_class(self):
         if self.action == "rename":
@@ -85,6 +89,10 @@ class RaceViewSet(
             name=serializer.validated_data["name"],
         )
         return Response(RaceSerializer(race).data)
+
+    def destroy(self, request, pk=None):
+        services.delete_race(race_id=pk, player=request.user)
+        return Response({"detail": "Room deleted."})
 
 
 class LeaderboardPagination(PageNumberPagination):

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth';
 import { describeError, request } from '../api';
-import { pageSchema, paragraphSchema, participantSchema, raceSchema } from '../types';
+import { messageSchema, pageSchema, paragraphSchema, participantSchema, raceSchema } from '../types';
 import type { Paragraph, Race } from '../types';
 import { Notice } from './Notice';
 import { passageDifficulty } from '../passageDifficulty';
@@ -15,11 +15,13 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   const [joinId, setJoinId] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [deletingRoomId, setDeletingRoomId] = useState<number | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError('');
+    setRefreshing(true); setError('');
     Promise.all([
       request('paragraphs/', pageSchema(paragraphSchema), token, { signal: controller.signal }),
       request('races/', pageSchema(raceSchema), token, { signal: controller.signal }),
@@ -27,7 +29,12 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
       setParagraphs(passages.results); setRaces(rooms.results.slice(0, 10));
       setSelection(previous => previous || String(passages.results[0]?.id || ''));
     }).catch(problem => { if (!controller.signal.aborted) setError(describeError(problem)); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
     return () => controller.abort();
   }, [token, refresh]);
   async function act(action: () => Promise<number>) {
@@ -35,6 +42,21 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
     try { onEnter(await action()); }
     catch (problem) { setError(describeError(problem)); }
     finally { setBusy(false); }
+  }
+  async function deleteRoom(race: Race) {
+    setBusy(true);
+    setDeletingRoomId(race.id);
+    setError('');
+    try {
+      await request(`races/${race.id}/`, messageSchema, token, { method: 'DELETE' });
+      setRaces(previous => previous.filter(room => room.id !== race.id));
+      setRefresh(previous => previous + 1);
+    } catch (problem) {
+      setError(describeError(problem));
+    } finally {
+      setBusy(false);
+      setDeletingRoomId(null);
+    }
   }
   function enter(race: Race) {
     if (race.participants.some(entry => entry.player.id === user?.id)) onEnter(race.id);
@@ -74,10 +96,40 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
         }}><label htmlFor="join-id">Race ID</label><input id="join-id" type="number" min="1" step="1" placeholder="e.g. 12" required value={joinId} onChange={e => setJoinId(e.target.value)} /><button className="button primary wide" disabled={busy}>Join room →</button></form>
       </section>
     </div>
-    <section className="rooms-section"><div className="section-heading"><div><h2>Last 10 rooms</h2></div><button className="button subtle" disabled={loading || busy} onClick={() => setRefresh(value => value + 1)}>↻ Refresh</button></div>
+    <section className="rooms-section"><div className="section-heading"><div><h2>Last 10 rooms</h2></div><button className="button subtle" disabled={loading || refreshing || busy} onClick={() => setRefresh(value => value + 1)}>{refreshing ? '↻ Refreshing…' : '↻ Refresh'}</button></div>
       {loading ? <p className="muted" role="status">Loading rooms…</p> : !races.length ? <div className="empty">The track is quiet. Create the first race.</div> : <div className="rooms-list">{races.map(race => {
         const joined = race.participants.some(entry => entry.player.id === user?.id);
-        return <div className="room-row" key={race.id}><span className="room-id">#{race.id}</span><div className="room-info"><strong>{race.name || `${race.host.username}’s race`}</strong><span>{race.participants.length} {race.participants.length === 1 ? 'racer' : 'racers'}</span></div><span className={`status-tag ${race.status}`}>{race.status}</span><button className="button subtle" disabled={busy || (!joined && race.status !== 'waiting')} onClick={() => enter(race)}>{joined ? 'Open room →' : race.status === 'waiting' ? 'Join →' : 'Closed'}</button></div>;
+        return (
+          <div className="room-row" key={race.id}>
+            <span className="room-id">#{race.id}</span>
+            <div className="room-info">
+              <strong>{race.name || `${race.host.username}’s race`}</strong>
+              <span>{race.participants.length} {race.participants.length === 1 ? 'racer' : 'racers'}</span>
+            </div>
+            <span className={`status-tag ${race.status}`}>{race.status}</span>
+            <div className="room-row-actions">
+              <button
+                type="button"
+                className="button subtle"
+                disabled={busy || (!joined && race.status !== 'waiting')}
+                onClick={() => enter(race)}
+              >
+                {joined ? 'Open room →' : race.status === 'waiting' ? 'Join →' : 'Closed'}
+              </button>
+              {race.host.id === user?.id && (
+                <button
+                  type="button"
+                  className="button subtle room-delete-button"
+                  disabled={busy}
+                  aria-label={`Delete room ${race.name || `#${race.id}`}`}
+                  onClick={() => void deleteRoom(race)}
+                >
+                  {deletingRoomId === race.id ? 'Deleting…' : 'Delete room'}
+                </button>
+              )}
+            </div>
+          </div>
+        );
       })}</div>}
     </section>
   </div>;

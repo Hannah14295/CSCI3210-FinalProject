@@ -96,8 +96,8 @@ class RaceAPITests(APITestCase):
         self.assertEqual(set(detail.data["host"]), {"id", "username"})
         self.assertEqual(self.client.get(reverse("race-list")).data["count"], 1)
 
-    def test_arbitrary_edit_and_delete_are_not_exposed(self):
+    def test_arbitrary_edits_are_not_exposed(self):
         self.authenticate(self.host)
         url = reverse("race-detail", args=[self.race.pk])
         self.assertEqual(self.client.patch(url, {"status": "running"}).status_code, 405)
-        self.assertEqual(self.client.delete(url).status_code, 405)
+        self.assertEqual(self.client.put(url, {"status": "running"}).status_code, 405)

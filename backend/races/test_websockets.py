@@ -7,7 +7,7 @@ from rest_framework.authtoken.models import Token
 
 from config.asgi import application
 from .models import Paragraph, Race, RaceParticipant
-from .services import create_rematch, rename_race, start_race
+from .services import create_rematch, delete_race, rename_race, start_race
 
 
 @override_settings(RACE_COUNTDOWN_SECONDS=0)
@@ -84,6 +84,53 @@ class RaceWebSocketTests(TransactionTestCase):
         finally:
             await host.disconnect()
             await guest.disconnect()
+
+    async def test_deleted_room_notifies_both_players_and_closes_connections(self):
+        host = self.communicator()
+        guest = self.communicator()
+        try:
+            await self.authenticate(host, self.token)
+            await self.authenticate(guest, self.other_token)
+            await database_sync_to_async(delete_race)(race_id=self.race.pk, player=self.player)
+            for socket in (host, guest):
+                message = await socket.receive_json_from()
+                self.assertEqual(message["type"], "race.deleted")
+                self.assertEqual(message["race_id"], self.race.pk)
+                close = await socket.receive_output()
+                self.assertEqual(close["type"], "websocket.close")
+                self.assertEqual(close["code"], 4404)
+        finally:
+            await host.disconnect()
+            await guest.disconnect()
+
+    async def test_deleted_room_rejects_reconnect_and_unknown_players(self):
+        await database_sync_to_async(delete_race)(race_id=self.race.pk, player=self.player)
+        member = self.communicator()
+        outsider = self.communicator()
+        try:
+            message = await self.authenticate(member, self.token)
+            self.assertEqual(message["type"], "race.deleted")
+            self.assertEqual((await member.receive_output())["code"], 4404)
+            self.assertTrue((await outsider.connect())[0])
+            await outsider.receive_json_from()
+            await outsider.send_json_to({"type": "authenticate", "token": self.outside_token})
+            self.assertEqual((await outsider.receive_output())["code"], 4403)
+        finally:
+            await member.disconnect()
+            await outsider.disconnect()
+
+    async def test_deleted_room_is_detected_by_ping_if_broadcast_was_missed(self):
+        socket = self.communicator()
+        try:
+            await self.authenticate(socket, self.token)
+            await database_sync_to_async(
+                lambda: Race.objects.filter(pk=self.race.pk).update(is_deleted=True)
+            )()
+            await socket.send_json_to({"type": "ping"})
+            self.assertEqual((await socket.receive_json_from())["type"], "race.deleted")
+            self.assertEqual((await socket.receive_output())["code"], 4404)
+        finally:
+            await socket.disconnect()
 
     async def test_admin_session_can_authenticate_without_token(self):
         socket = self.communicator(extra_headers=[(b"cookie", self.cookie)])

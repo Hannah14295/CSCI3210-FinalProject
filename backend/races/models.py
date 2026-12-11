@@ -44,6 +44,7 @@ class Race(models.Model):
         FINISHED = "finished", "Finished"
 
     name = models.CharField(max_length=80, blank=True, default="")
+    is_deleted = models.BooleanField(default=False)
     paragraph = models.ForeignKey(
         Paragraph,
         on_delete=models.PROTECT,

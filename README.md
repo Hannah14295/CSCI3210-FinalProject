@@ -21,3 +21,4 @@
 3. Sign out button on the main page
 4. Daily Challenge
 5. Rename racing room
+6. Delete rooms

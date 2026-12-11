@@ -83,7 +83,7 @@ test('any incoming race update can satisfy a pending keepalive', t => {
   client.stop();
 });
 
-for (const code of [4401, 4403, 1008, 1009]) {
+for (const code of [4401, 4403, 4404, 1008, 1009]) {
   test(`connection rejection ${code} does not cause endless retries`, t => {
     const { client, sockets, states } = setup(t);
     sockets[0].disconnect(code);

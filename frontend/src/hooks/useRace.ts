@@ -17,6 +17,7 @@ export function useRace(raceId: number, token: string, playerId: number) {
   const clockOffsetRef = useRef(0);
   const [connection, setConnection] = useState<ConnectionState>('connecting');
   const [error, setError] = useState('');
+  const [deletedMessage, setDeletedMessage] = useState<string | null>(null);
   const senderRef = useRef<ReturnType<typeof createTypingSender> | null>(null);
   const connectionRef = useRef<ReturnType<typeof createRaceConnection> | null>(null);
   const draft = useRef('');
@@ -53,6 +54,11 @@ export function useRace(raceId: number, token: string, playerId: number) {
       },
       onDisconnect: (code, reason) => {
         senderRef.current?.stop();
+        if (code === 4404) {
+          transport.stop();
+          setDeletedMessage('The host deleted this room. You have returned to the lobby.');
+          return;
+        }
         const messages: Record<number, string> = {
           4401: 'Your login was rejected. Reload the page and log in again.',
           4403: 'You are not a participant in this race. Return to the lobby and join first.',
@@ -71,6 +77,12 @@ export function useRace(raceId: number, token: string, playerId: number) {
         if (!parsed.success) { setError('An unexpected live update arrived. Reconnect to refresh.'); return; }
         const data = parsed.data;
         const sender = senderRef.current;
+        if (data.type === 'race.deleted' && data.race_id === raceId) {
+          sender?.stop();
+          transport.stop();
+          setDeletedMessage(data.detail);
+          return;
+        }
         if (data.type === 'auth.required') socket.send(JSON.stringify({ type: 'authenticate', token }));
         if (data.type === 'connected') {
           const own = data.race.participants.find(entry => entry.player.id === playerId);
@@ -148,6 +160,6 @@ export function useRace(raceId: number, token: string, playerId: number) {
     setText(value); setTypedAt(Date.now());
     senderRef.current?.queue(value, complete, firstKey);
   }, []);
-  return { race, text, typedAt, typingStartedAt, clockOffset, updateText, applyRace, connection, error,
+  return { race, text, typedAt, typingStartedAt, clockOffset, updateText, applyRace, connection, error, deletedMessage,
     reconnect: () => connectionRef.current?.reconnect() };
 }

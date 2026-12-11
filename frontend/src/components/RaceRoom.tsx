@@ -60,14 +60,24 @@ const Passage = memo(function Passage({
   );
 });
 
-export function RaceRoom({ raceId, onBack, onEnter }: { raceId: number; onBack: () => void; onEnter: (id: number) => void }) {
-  const { token, user } = useAuth();
-  if (!token || !user) return null;
-  return <ConnectedRace raceId={raceId} token={token} playerId={user.id} onBack={onBack} onEnter={onEnter} />;
+interface RaceRoomProps {
+  raceId: number;
+  onBack: () => void;
+  onEnter: (id: number) => void;
+  onDeleted: (message: string) => void;
 }
 
-function ConnectedRace({ raceId, token, playerId, onBack, onEnter }: { raceId: number; token: string; playerId: number; onBack: () => void; onEnter: (id: number) => void }) {
-  const { race, text, typedAt, typingStartedAt, clockOffset, updateText, applyRace, connection, error, reconnect } = useRace(raceId, token, playerId);
+export function RaceRoom({ raceId, onBack, onEnter, onDeleted }: RaceRoomProps) {
+  const { token, user } = useAuth();
+  if (!token || !user) return null;
+  return <ConnectedRace raceId={raceId} token={token} playerId={user.id} onBack={onBack} onEnter={onEnter} onDeleted={onDeleted} />;
+}
+
+function ConnectedRace({ raceId, token, playerId, onBack, onEnter, onDeleted }: RaceRoomProps & { token: string; playerId: number }) {
+  const { race, text, typedAt, typingStartedAt, clockOffset, updateText, applyRace, connection, error, reconnect, deletedMessage } = useRace(raceId, token, playerId);
+  useEffect(() => {
+    if (deletedMessage) onDeleted(deletedMessage);
+  }, [deletedMessage, onDeleted]);
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');

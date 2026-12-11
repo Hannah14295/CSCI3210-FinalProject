@@ -37,6 +37,7 @@ export const pageSchema = <T extends z.ZodType>(item: T) => z.object({
   count: z.number(), next: z.string().nullable(), previous: z.string().nullable(), results: z.array(item),
 });
 export const socketEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('race.deleted'), race_id: z.number(), detail: z.string() }),
   z.object({ type: z.literal('auth.required') }),
   z.object({ type: z.literal('pong'), race: raceSchema }),
   z.object({ type: z.literal('connected'), race_id: z.number(), player: userSchema, race: raceSchema, your_text: z.string() }),

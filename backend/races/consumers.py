@@ -10,7 +10,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import APIException
 
-from .models import RaceParticipant
+from .models import Race, RaceParticipant
 from .events import race_snapshot
 from .services import update_typing
 
@@ -86,7 +86,7 @@ class RaceConsumer(AsyncJsonWebsocketConsumer):
 
         access = await self.access()
         if access is None:
-            await self.close(code=4403)
+            await self.reject_access()
             return
         if content.get("type") == "ping":
             # Keep waiting rooms active and recheck access even while nobody types.
@@ -121,7 +121,7 @@ class RaceConsumer(AsyncJsonWebsocketConsumer):
     async def enter_room(self):
         access = await self.access()
         if access is None:
-            await self.close(code=4403)
+            await self.reject_access()
             return
         await self.channel_layer.group_add(self.room, self.channel_name)
         self.joined_group = True
@@ -135,9 +135,28 @@ class RaceConsumer(AsyncJsonWebsocketConsumer):
 
     async def race_message(self, event):
         if await self.access() is None:
-            await self.close(code=4403)
+            await self.reject_access()
             return
         await self.send_json(event["payload"])
+
+    async def race_deleted(self, event):
+        await self.reject_access()
+
+    async def reject_access(self):
+        # Only authenticated members receive details about their deleted room.
+        if await self.access(include_deleted=True) and await self.room_is_deleted():
+            await self.send_json({
+                "type": "race.deleted",
+                "race_id": self.race_id,
+                "detail": "The host deleted this room. You have returned to the lobby.",
+            })
+            await self.close(code=4404)
+        else:
+            await self.close(code=4403)
+
+    @database_sync_to_async
+    def room_is_deleted(self):
+        return Race.objects.filter(pk=self.race_id, is_deleted=True).exists()
 
     @database_sync_to_async
     def token_owner(self, key):
@@ -148,9 +167,12 @@ class RaceConsumer(AsyncJsonWebsocketConsumer):
         return RaceParticipant.objects.get(race_id=self.race_id, player_id=self.player_id).typed_text
 
     @database_sync_to_async
-    def access(self):
+    def access(self, include_deleted=False):
         if self.auth_token and not Token.objects.filter(key=self.auth_token, user_id=self.player_id).exists():
             return None
-        return RaceParticipant.objects.filter(
+        participants = RaceParticipant.objects.filter(
             race_id=self.race_id, player_id=self.player_id, player__is_active=True,
-        ).values("player__username").first()
+        )
+        if not include_deleted:
+            participants = participants.filter(race__is_deleted=False)
+        return participants.values("player__username").first()

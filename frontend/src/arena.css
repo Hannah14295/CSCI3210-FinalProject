@@ -182,6 +182,8 @@
 }
 .arena .room-id { font-size: 14px; font-weight: bold; }
 .arena .room-info { display: grid; overflow-wrap: anywhere; }
+.room-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.arena .button.room-delete-button { color: #9b2637; }
 .arena .room-info > span { color: var(--arena-muted); font-size: 12px; }
 .arena .status-tag { padding: 4px 10px; border-radius: 20px; font-size: 11px; text-transform: capitalize; }
 .arena .status-tag.waiting { background: #eee8fb; color: #674091; }
