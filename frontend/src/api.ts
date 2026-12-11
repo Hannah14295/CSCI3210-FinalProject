@@ -19,7 +19,7 @@ export function describeError(value: unknown): string {
 
 export async function request<T extends z.ZodType>(
   path: string, schema: T, token: string | null = null,
-  options: { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {},
+  options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<z.infer<T>> {
   const url = apiUrl(path);
   let response: Response;

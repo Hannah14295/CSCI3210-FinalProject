@@ -17,7 +17,9 @@ export const raceSchema = z.object({
   status: z.enum(['waiting', 'running', 'finished']), created_at: z.string(),
   started_at: z.string().nullable(), server_time: z.string(), next_race_id: z.number().nullable(), participants: z.array(participantSchema),
 });
-export const paragraphSchema = z.object({ id: z.number(), title: z.string(), text: z.string() });
+export const paragraphSchema = z.object({
+  id: z.number(), title: z.string(), text: z.string(), created_by: userSchema.nullable(),
+});
 export const dailyChallengeSchema = z.object({
   date: z.string(),
   paragraph: paragraphSchema,

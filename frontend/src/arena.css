@@ -74,6 +74,35 @@
 }
 .arena .create-panel,
 .arena .join-panel { background: #fbf9ff; }
+
+.passage-library-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.arena .passage-editor-text {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid #c9bedb;
+  border-radius: 10px;
+  color: var(--arena-ink);
+  background: white;
+  font: inherit;
+}
+.passage-editor-text:focus-visible { outline: 2px solid var(--arena-purple); outline-offset: 3px; }
+.passage-library-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.saved-passages-list { display: grid; gap: 20px; }
+.saved-passage { padding-bottom: 20px; border-bottom: 1px solid var(--arena-border); overflow-wrap: anywhere; }
+.saved-passage h3 { margin: 12px 0 8px; }
+.saved-passage-preview { max-height: 160px; overflow-y: auto; white-space: pre-wrap; }
+.arena .button.passage-delete-button { color: #9b2637; }
+.passage-pagination { margin-top: 20px; justify-content: space-between; }
+.screen-reader-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 800px) { .passage-library-grid { grid-template-columns: 1fr; } }
+
 /* Let both forms fill their cards, with the action buttons at the bottom. */
 .lobby-grid > .panel,
 .lobby-grid > .panel > form {

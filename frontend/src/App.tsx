@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from './auth';
 import { AuthForm } from './components/AuthForm';
 import { Lobby } from './components/Lobby';
+import { MyPassages } from './components/MyPassages';
 import { RaceRoom } from './components/RaceRoom';
 import { Leaderboard } from './components/Leaderboard';
 import { JoinInvitation } from './components/JoinInvitation';
@@ -12,7 +13,7 @@ import { Notice } from './components/Notice';
 
 export default function App() {
   const { user, token, checking, signOut } = useAuth();
-  const [tab, setTab] = useState<'arena' | 'leaderboard'>('arena');
+  const [tab, setTab] = useState<'arena' | 'leaderboard' | 'passages'>('arena');
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const [startingDailyChallenge, setStartingDailyChallenge] = useState(false);
@@ -115,6 +116,14 @@ export default function App() {
           </button>
           {user && (
             <button
+              className={tab === 'passages' ? 'nav-item active' : 'nav-item'}
+              onClick={() => setTab('passages')}
+            >
+              My passages
+            </button>
+          )}
+          {user && (
+            <button
               className="nav-item"
               disabled={loggingOut}
               onClick={() => void logOut()}
@@ -136,6 +145,8 @@ export default function App() {
           <Leaderboard />
         ) : !user ? (
           <AuthForm />
+        ) : tab === 'passages' ? (
+          <MyPassages />
         ) : inviteId && token ? (
           <JoinInvitation
             raceId={inviteId}

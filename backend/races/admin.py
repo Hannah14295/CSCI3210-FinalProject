@@ -5,7 +5,9 @@ from .models import Paragraph, Race, RaceParticipant
 
 @admin.register(Paragraph)
 class ParagraphAdmin(admin.ModelAdmin):
-    list_display = ["title", "created_at"]
+    list_display = ["title", "created_by", "is_deleted", "created_at"]
+    list_filter = ["is_deleted"]
+    list_select_related = ["created_by"]
     search_fields = ["title", "text"]
 
 

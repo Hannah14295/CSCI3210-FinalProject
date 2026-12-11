@@ -22,12 +22,25 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   useEffect(() => {
     const controller = new AbortController();
     setRefreshing(true); setError('');
+    async function loadPassages() {
+      const all: Paragraph[] = [];
+      let page = 1;
+      while (true) {
+        const result = await request(`paragraphs/?page=${page}`, pageSchema(paragraphSchema), token, {
+          signal: controller.signal,
+        });
+        all.push(...result.results);
+        if (!result.next) return all;
+        page++;
+      }
+    }
     Promise.all([
-      request('paragraphs/', pageSchema(paragraphSchema), token, { signal: controller.signal }),
+      loadPassages(),
       request('races/', pageSchema(raceSchema), token, { signal: controller.signal }),
     ]).then(([passages, rooms]) => {
-      setParagraphs(passages.results); setRaces(rooms.results.slice(0, 10));
-      setSelection(previous => previous || String(passages.results[0]?.id || ''));
+      setParagraphs(passages); setRaces(rooms.results.slice(0, 10));
+      setSelection(previous => passages.some(passage => String(passage.id) === previous)
+        ? previous : String(passages[0]?.id || ''));
     }).catch(problem => { if (!controller.signal.aborted) setError(describeError(problem)); })
       .finally(() => {
         if (!controller.signal.aborted) {

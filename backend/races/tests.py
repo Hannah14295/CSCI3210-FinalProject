@@ -31,14 +31,14 @@ class ParagraphAPITests(APITestCase):
             404,
         )
 
-    def test_api_does_not_allow_players_to_change_passages(self):
+    def test_anonymous_players_cannot_change_passages(self):
         self.assertEqual(
             self.client.post(reverse("paragraph-list"), {"title": "Changed"}).status_code,
-            405,
+            401,
         )
         url = reverse("paragraph-detail", args=[self.paragraph.pk])
-        self.assertEqual(self.client.patch(url, {"text": "Changed"}).status_code, 405)
-        self.assertEqual(self.client.delete(url).status_code, 405)
+        self.assertEqual(self.client.patch(url, {"text": "Changed"}).status_code, 401)
+        self.assertEqual(self.client.delete(url).status_code, 401)
         self.paragraph.refresh_from_db()
         self.assertEqual(self.paragraph.title, "Practice")
 

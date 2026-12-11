@@ -7,6 +7,14 @@ class Paragraph(models.Model):
     """A saved passage that players will type during a race."""
 
     title = models.CharField(max_length=100)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="custom_passages",
+    )
+    is_deleted = models.BooleanField(default=False)
     text = models.TextField(
         max_length=2000,
         validators=[

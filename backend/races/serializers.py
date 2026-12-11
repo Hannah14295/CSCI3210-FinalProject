@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.utils import timezone
+from django.db.models import Q
 
 from accounts.serializers import UserSerializer
 
@@ -8,12 +9,14 @@ from .typing import typing_metrics, calculate_wpm
 
 
 class ParagraphSerializer(serializers.ModelSerializer):
-    """Choose which model fields the API exposes as JSON."""
+    """Passage content is editable; ownership is assigned by the server."""
+
+    created_by = UserSerializer(read_only=True)
 
     class Meta:
         model = Paragraph
-        fields = ["id", "title", "text"]
-        read_only_fields = fields
+        fields = ["id", "title", "text", "created_by"]
+        read_only_fields = ["id", "created_by"]
 
 
 class RaceParticipantSerializer(serializers.ModelSerializer):
@@ -43,6 +46,16 @@ class RaceSerializer(serializers.ModelSerializer):
     paragraph_text = serializers.SerializerMethodField()
     server_time = serializers.SerializerMethodField()
     next_race_id = serializers.IntegerField(read_only=True, allow_null=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        passages = Paragraph.objects.filter(is_deleted=False)
+        if request and request.user.is_authenticated:
+            passages = passages.filter(Q(created_by__isnull=True) | Q(created_by=request.user))
+        else:
+            passages = passages.filter(created_by__isnull=True)
+        self.fields["paragraph"].queryset = passages
 
     def get_server_time(self, race):
         return timezone.now().isoformat()

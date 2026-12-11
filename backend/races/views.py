@@ -3,9 +3,11 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
-from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
+from rest_framework.viewsets import GenericViewSet, ModelViewSet
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
-from django.db.models import F, Max, Window
+from django.db import transaction
+from django.db.models import F, Max, Q, Window
 from django.db.models.functions import RowNumber
 
 from .models import Paragraph, Race, RaceParticipant
@@ -16,12 +18,49 @@ from .serializers import (
 from . import services
 
 
-class ParagraphViewSet(ReadOnlyModelViewSet):
-    """Anyone can read practice text; only admin users can edit it via admin."""
+class ParagraphViewSet(ModelViewSet):
+    """Players can use built-in passages and manage their own custom passages."""
 
-    queryset = Paragraph.objects.all()
+    queryset = Paragraph.objects.filter(is_deleted=False).select_related("created_by")
     serializer_class = ParagraphSerializer
-    permission_classes = [AllowAny]
+
+    def get_permissions(self):
+        permission = AllowAny if self.action in ("list", "retrieve") else IsAuthenticated
+        return [permission()]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        if self.request.query_params.get("mine") == "true":
+            queryset = queryset.filter(created_by=user) if user.is_authenticated else queryset.none()
+        elif user.is_authenticated:
+            queryset = queryset.filter(Q(created_by__isnull=True) | Q(created_by=user))
+        else:
+            queryset = queryset.filter(created_by__isnull=True)
+        if self.action in ("update", "partial_update", "destroy"):
+            queryset = queryset.select_related(None).select_for_update()
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        if serializer.instance.created_by_id != self.request.user.pk:
+            raise PermissionDenied("Only the creator can edit this passage.")
+        serializer.save()
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        passage = self.get_object()
+        if passage.created_by_id != request.user.pk:
+            raise PermissionDenied("Only the creator can delete this passage.")
+        passage.is_deleted = True
+        passage.save(update_fields=["is_deleted"])
+        return Response({"detail": "Passage deleted. Existing races and scores are preserved."})
 
 
 class RaceViewSet(

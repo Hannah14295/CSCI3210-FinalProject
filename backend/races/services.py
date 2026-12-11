@@ -17,10 +17,18 @@ class RaceConflict(APIException):
     status_code = 409
     default_detail = "This race is no longer waiting."
 
-
 @transaction.atomic
 def create_race(*, host, paragraph):
-    race = Race.objects.create(host=host, paragraph=paragraph)
+    paragraph = get_object_or_404(
+        Paragraph.objects.select_for_update(),
+        pk=paragraph.pk,
+        is_deleted=False,
+    )
+
+    if paragraph.created_by_id is not None and paragraph.created_by_id != host.pk:
+        raise PermissionDenied("Choose a built-in passage or one of your own passages.")
+
+    race = Race.objects.create(host=host, paragraph=paragraph, race_text=paragraph.text,)
     # Creating a lobby also enters its host as a competitor.
     RaceParticipant.objects.create(race=race, player=host)
     return race
@@ -159,7 +167,10 @@ def get_daily_challenge():
     if challenge is not None:
         return challenge
     # Query the whole passage library, including newly added passages.
-    paragraph = Paragraph.objects.order_by("?").first()
+    paragraph = Paragraph.objects.filter(
+        is_deleted=False,
+        created_by__isnull=True,
+    ).order_by("?").first()
     if paragraph is None:
         raise NotFound("No passages are available for a daily challenge.")
     # The unique date also handles two people requesting it simultaneously.

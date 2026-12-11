@@ -63,6 +63,7 @@ body {
 /* Navigation button layout */
 .site-header nav {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 60px;
 }
