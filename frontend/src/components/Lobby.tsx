@@ -8,6 +8,7 @@ import { FavoriteButton } from './FavoriteButton';
 import { ParticipationStreak } from './ParticipationStreak';
 import { filterPassages } from '../passageSearch';
 import { passageDifficulty } from '../passageDifficulty';
+import { RoomJoinPreview } from './RoomJoinPreview';
 
 export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   const { token, user } = useAuth();
@@ -24,7 +25,6 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   const [search, setSearch] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [savingFavorite, setSavingFavorite] = useState(false);
-  const [joinId, setJoinId] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -177,13 +177,7 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
         </form>
       </section>
       <section className="panel join-panel"><span className="section-number">02 / JOIN</span><h2>Got a race ID?</h2><p className="muted">Enter a friend’s room number to join their starting grid.</p>
-        <form onSubmit={e => {
-          e.preventDefault(); void act(async () => {
-            const race = await request(`races/${Number(joinId)}/`, raceSchema, token);
-            if (!race.participants.some(entry => entry.player.id === user?.id)) await request(`races/${race.id}/join/`, participantSchema, token, { method: 'POST' });
-            return race.id;
-          });
-        }}><label htmlFor="join-id">Race ID</label><input id="join-id" type="number" min="1" step="1" placeholder="e.g. 12" required value={joinId} onChange={e => setJoinId(e.target.value)} /><button className="button primary wide" disabled={busy}>Join room →</button></form>
+          <RoomJoinPreview onEnter={onEnter} disabled={busy}/>
       </section>
     </div>
     <section className="rooms-section"><div className="section-heading"><div><h2>{roomSearch.trim() ? 'Room search results' : 'Last 10 rooms'}</h2></div><button className="button subtle" disabled={loadingRooms || refreshing || busy} onClick={() => setRefresh(value => value + 1)}>{loadingRooms || refreshing ? '↻ Refreshing…' : '↻ Refresh'}</button></div>

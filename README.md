@@ -30,3 +30,4 @@
 12. CSV progress report
 13. Random passage button
 14. Search room by name or id
+15. Id room preview

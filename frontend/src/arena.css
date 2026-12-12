@@ -470,6 +470,13 @@
   .race-room .racer-progress { gap: 8px; }
 }
 .wpm-chart-panel { padding: 24px; }
+.room-preview-input { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; margin-bottom: 16px; }
+.arena .room-preview-input input { flex: 1 1 130px; min-width: 0; width: auto; margin: 0; }
+.room-preview-card { margin: 12px 0 24px; padding: 20px; border: 1px solid var(--arena-border); border-radius: 14px; background: #faf8fe; overflow-wrap: anywhere; }
+.room-preview-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.arena .room-preview-heading h3 { margin: 0; font-size: 18px; }
+.room-preview-card h4 { margin: 20px 0 8px; font-size: 13px; }
+.room-preview-passage { max-height: 180px; overflow-y: auto; white-space: pre-wrap; line-height: 1.8; }
 .passage-random-row { display: flex; align-items: stretch; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .arena .passage-random-row select { flex: 1 1 220px; min-width: 0; width: auto; margin: 0; }
 .passage-random-row button { flex: 0 0 auto; }
