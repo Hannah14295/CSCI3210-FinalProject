@@ -198,6 +198,30 @@ class LeaderboardViewSet(mixins.ListModelMixin, GenericViewSet):
         ).order_by(*fields)
 
 
+class WpmProgressView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        runs = RaceParticipant.objects.filter(
+            player=request.user,
+            finished_at__isnull=False,
+            wpm__isnull=False,
+            elapsed_seconds__gt=0,
+        ).order_by("-finished_at", "-id")[:50]
+
+        return Response({
+            "results": [
+                {
+                    "id": run.pk,
+                    "race_id": run.race_id,
+                    "finished_at": run.finished_at.isoformat(),
+                    "wpm": float(run.wpm),
+                }
+                for run in reversed(list(runs))
+            ]
+        })
+
+
 class ParticipationStreakView(APIView):
     permission_classes = [IsAuthenticated]
 

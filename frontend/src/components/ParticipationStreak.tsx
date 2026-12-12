@@ -73,7 +73,7 @@ export function ParticipationStreak() {
             title={`${day.date}: ${day.participated ? 'Race completed' : 'No completed race'}`}
           >
             <span aria-hidden="true">{calendarLabel(day.date, true)}</span>
-            <span className="streak-day-mark" aria-hidden="true">{day.participated ? '✓' : '·'}</span>
+            <span className="streak-day-mark" aria-hidden="true">{day.participated ? '✓' : ''}</span>
           </li>
         ))}
       </ul>

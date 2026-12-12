@@ -5,6 +5,7 @@ import { Lobby } from './components/Lobby';
 import { MyPassages } from './components/MyPassages';
 import { RaceRoom } from './components/RaceRoom';
 import { Leaderboard } from './components/Leaderboard';
+import { WpmProgress } from './components/WpmProgress';
 import { JoinInvitation } from './components/JoinInvitation';
 import { invitedRace } from './raceInvite';
 import { ApiError, describeError, request } from './api';
@@ -13,7 +14,7 @@ import { Notice } from './components/Notice';
 
 export default function App() {
   const { user, token, checking, signOut } = useAuth();
-  const [tab, setTab] = useState<'arena' | 'leaderboard' | 'passages'>('arena');
+  const [tab, setTab] = useState<'arena' | 'leaderboard' | 'passages' | 'progress'>('arena');
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const [startingDailyChallenge, setStartingDailyChallenge] = useState(false);
@@ -108,12 +109,6 @@ export default function App() {
           >
             Race arena
           </button>
-          <button
-            className={tab === 'leaderboard' ? 'nav-item active' : 'nav-item'}
-            onClick={() => setTab('leaderboard')}
-          >
-            Leaderboard
-          </button>
           {user && (
             <button
               className={tab === 'passages' ? 'nav-item active' : 'nav-item'}
@@ -122,6 +117,20 @@ export default function App() {
               My passages
             </button>
           )}
+          {user && (
+            <button
+              className={tab === 'progress' ? 'nav-item active' : 'nav-item'}
+              onClick={() => setTab('progress')}
+            >
+              My progress
+            </button>
+          )}
+          <button
+            className={tab === 'leaderboard' ? 'nav-item active' : 'nav-item'}
+            onClick={() => setTab('leaderboard')}
+          >
+            Leaderboard
+          </button>
           {user && (
             <button
               className="nav-item"
@@ -147,6 +156,8 @@ export default function App() {
           <AuthForm />
         ) : tab === 'passages' ? (
           <MyPassages />
+        ) : tab === 'progress' ? (
+          <WpmProgress />
         ) : inviteId && token ? (
           <JoinInvitation
             raceId={inviteId}

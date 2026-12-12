@@ -63,6 +63,16 @@ export const messageSchema = z.object({
 });
 export const passwordChangeSchema = messageSchema;
 
+export const wpmProgressSchema = z.object({
+  results: z.array(z.object({
+    id: z.number(),
+    race_id: z.number(),
+    finished_at: z.string(),
+    wpm: z.number().nonnegative(),
+  })),
+});
+export type WpmResult = z.infer<typeof wpmProgressSchema>['results'][number];
+
 export const participationStreakSchema = z.object({
   today: z.string(),
   timezone: z.string(),

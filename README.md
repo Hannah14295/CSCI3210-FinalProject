@@ -26,3 +26,4 @@
 8. Search passages
 9. Heart favorite passages 
 10. Daily participation streak
+11. WPM progress chart
