@@ -25,3 +25,4 @@
 7. Create new passages
 8. Search passages
 9. Heart favorite passages 
+10. Daily participation streak

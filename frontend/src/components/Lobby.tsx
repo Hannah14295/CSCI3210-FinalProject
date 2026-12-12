@@ -5,6 +5,7 @@ import { messageSchema, pageSchema, paragraphSchema, participantSchema, raceSche
 import type { Paragraph, Race } from '../types';
 import { Notice } from './Notice';
 import { FavoriteButton } from './FavoriteButton';
+import { ParticipationStreak } from './ParticipationStreak';
 import { filterPassages } from '../passageSearch';
 import { passageDifficulty } from '../passageDifficulty';
 
@@ -103,6 +104,7 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   return <div className="arena lobby">
     <div className="page-heading"><div><h1>Ready to play?</h1><p className="muted">Choose your own room or join another player's room.</p></div></div>
     <Notice message={error} />
+    <ParticipationStreak />
     <div className="lobby-grid">
       <section className="panel create-panel"><span className="section-number">01 / CREATE</span><h2>Set the pace.</h2><p className="muted">Choose a passage. You’ll be the host and the first racer.</p>
         <form onSubmit={e => { e.preventDefault(); if (!passage) return; void act(async () => (await request('races/', raceSchema, token, { method: 'POST', body: { paragraph: passage.id } })).id); }}>

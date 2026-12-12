@@ -11,6 +11,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 from .models import DailyChallenge, Paragraph, Race, RaceParticipant
 from .events import broadcast, broadcast_race_state, broadcast_race_deleted
 from .typing import typing_metrics, text_difference, calculate_wpm
+from .participation import record_participation
 
 
 class RaceConflict(APIException):
@@ -152,6 +153,7 @@ def update_typing(*, race_id, player_id, text):
     }
     transaction.on_commit(partial(broadcast, race.pk, payload))
     if participant.finished_at is not None:
+        record_participation(player_id=player_id, finished_at=participant.finished_at)
         # The race row lock serializes finishes so only the last player ends it.
         if not RaceParticipant.objects.filter(race=race, finished_at__isnull=True).exists():
             race.status = Race.Status.FINISHED

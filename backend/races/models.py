@@ -2,7 +2,6 @@ from django.conf import settings
 from django.core.validators import MinLengthValidator, RegexValidator
 from django.db import models
 
-
 class Paragraph(models.Model):
     """A saved passage that players will type during a race."""
 
@@ -30,6 +29,7 @@ class Paragraph(models.Model):
     def __str__(self):
         return self.title
 
+
 class PassageFavorite(models.Model):
     player = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -50,6 +50,27 @@ class PassageFavorite(models.Model):
                 name="unique_player_passage_favorite",
             )
         ]
+
+
+class DailyParticipation(models.Model):
+    """One particpation record per player per day."""
+
+    player = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="particpation_days"
+    )
+    date = models.DateField()
+
+    class Meta:
+        ordering = ["date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player", "date"],
+                name="unique_player_participation_day",
+            ),
+        ]
+
 
 class DailyChallenge(models.Model):
     date = models.DateField(unique=True)

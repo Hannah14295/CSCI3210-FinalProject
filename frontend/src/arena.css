@@ -198,6 +198,28 @@
 
 /* Recent rooms: clear rows with status badges. */
 .arena .rooms-section { margin-top: 24px; }
+.participation-streak {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding: 18px 22px;
+  border: 1px solid var(--arena-border);
+  border-radius: 14px;
+  background: #fbf9ff;
+}
+.streak-count { font-size: 22px; }
+.streak-best { margin-left: 16px; color: var(--arena-muted); font-size: 13px; }
+.arena .streak-details p { margin: 4px 0; font-size: 14px; }
+.streak-details small { color: var(--arena-muted); font-size: 11px; }
+.streak-week { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.streak-day { display: grid; justify-items: center; gap: 4px; min-width: 32px; color: var(--arena-muted); font-size: 11px; }
+.streak-day-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #ece7f5; font-size: 18px; }
+.streak-day.completed .streak-day-mark { background: #dcefe2; color: #23673c; }
+.streak-day.today .streak-day-mark { outline: 2px solid var(--arena-purple); outline-offset: 2px; }
+.arena .streak-error p { margin: 0; }
 .arena .section-heading { margin-bottom: 20px; }
 .arena .rooms-list { display: grid; gap: 10px; }
 .arena .room-row {

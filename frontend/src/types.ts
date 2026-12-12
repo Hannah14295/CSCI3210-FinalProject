@@ -62,3 +62,18 @@ export const messageSchema = z.object({
   detail: z.string(),
 });
 export const passwordChangeSchema = messageSchema;
+
+export const participationStreakSchema = z.object({
+  today: z.string(),
+  timezone: z.string(),
+  resets_at: z.string(),
+  current_streak: z.number().int().nonnegative(),
+  longest_streak: z.number().int().nonnegative(),
+  participated_today: z.boolean(),
+  last_participation_date: z.string().nullable(),
+  days: z.array(z.object({
+    date: z.string(),
+    participated: z.boolean(),
+  })),
+});
+export type ParticipationStreak = z.infer<typeof participationStreakSchema>;

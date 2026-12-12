@@ -16,6 +16,7 @@ from .serializers import (
     LeaderboardSerializer, PersonalBestSerializer, RenameRaceSerializer,
 )
 from . import services
+from .participation import participation_summary
 
 
 class ParagraphViewSet(ModelViewSet):
@@ -195,6 +196,13 @@ class LeaderboardViewSet(mixins.ListModelMixin, GenericViewSet):
         return queryset.annotate(
             rank=Window(expression=RowNumber(), order_by=ordering),
         ).order_by(*fields)
+
+
+class ParticipationStreakView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(participation_summary(player_id=request.user.pk))
 
 
 class DailyChallengeView(APIView):
