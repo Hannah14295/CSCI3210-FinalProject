@@ -101,6 +101,14 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   );
   const passage = choices.find(item => item.id === Number(selection)) || choices[0];
   const selectedId = passage ? String(passage.id) : '';
+  function chooseRandomPassage() {
+    const candidates = choices.length > 1 ? choices.filter(item => item.id !== passage?.id) : choices;
+    const randomIndex = Math.floor(Math.random() * candidates.length);
+    const random = candidates[randomIndex];
+    if (random) {
+      setSelection(String(random.id));
+    }
+  }
   return <div className="arena lobby">
     <div className="page-heading"><div><h1>Ready to play?</h1><p className="muted">Choose your own room or join another player's room.</p></div></div>
     <Notice message={error} />
@@ -122,11 +130,14 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
             aria-describedby="passage-search-results"
           />
           <label htmlFor="difficulty-select">Difficulty by length</label>
+          <div className="passage-random-row">
           <select id="difficulty-select" value={difficulty} disabled={loading || busy} onChange={e => {
             setDifficulty(e.target.value);
           }}>
             <option value="all">All lengths</option><option value="short">Short · up to 300 characters</option><option value="medium">Medium · 301–500 characters</option><option value="long">Long · 501+ characters</option>
           </select>
+          <button type="button" className="button subtle" disabled={loading || refreshing || busy || !choices.length} onClick={chooseRandomPassage}>Random passage</button>
+          </div>
           <label className="favorites-filter">
             <input type="checkbox" checked={favoritesOnly} disabled={busy || savingFavorite} onChange={event => setFavoritesOnly(event.target.checked)} />
             Favorites only

@@ -470,6 +470,9 @@
   .race-room .racer-progress { gap: 8px; }
 }
 .wpm-chart-panel { padding: 24px; }
+.passage-random-row { display: flex; align-items: stretch; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.arena .passage-random-row select { flex: 1 1 220px; min-width: 0; width: auto; margin: 0; }
+.passage-random-row button { flex: 0 0 auto; }
 .progress-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .wpm-progress > .section-heading { flex-wrap: wrap; gap: 16px; }
 .wpm-chart-scroll { overflow-x: auto; }
