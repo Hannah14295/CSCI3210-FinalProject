@@ -19,6 +19,7 @@ export const raceSchema = z.object({
 });
 export const paragraphSchema = z.object({
   id: z.number(), title: z.string(), text: z.string(), created_by: userSchema.nullable(),
+  is_favorite: z.boolean(),
 });
 export const dailyChallengeSchema = z.object({
   date: z.string(),

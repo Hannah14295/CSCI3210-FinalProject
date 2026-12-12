@@ -12,11 +12,12 @@ class ParagraphSerializer(serializers.ModelSerializer):
     """Passage content is editable; ownership is assigned by the server."""
 
     created_by = UserSerializer(read_only=True)
+    is_favorite = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = Paragraph
-        fields = ["id", "title", "text", "created_by"]
-        read_only_fields = ["id", "created_by"]
+        fields = ["id", "title", "text", "created_by", "is_favorite"]
+        read_only_fields = ["id", "created_by", "is_favorite"]
 
 
 class RaceParticipantSerializer(serializers.ModelSerializer):

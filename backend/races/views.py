@@ -7,10 +7,10 @@ from rest_framework.viewsets import GenericViewSet, ModelViewSet
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 from django.db import transaction
-from django.db.models import F, Max, Q, Window
+from django.db.models import Exists, F, Max, OuterRef, Q, Window
 from django.db.models.functions import RowNumber
 
-from .models import Paragraph, Race, RaceParticipant
+from .models import Paragraph, PassageFavorite, Race, RaceParticipant
 from .serializers import (
     ParagraphSerializer, RaceSerializer, RaceParticipantSerializer,
     LeaderboardSerializer, PersonalBestSerializer, RenameRaceSerializer,
@@ -37,16 +37,34 @@ class ParagraphViewSet(ModelViewSet):
             queryset = queryset.filter(Q(created_by__isnull=True) | Q(created_by=user))
         else:
             queryset = queryset.filter(created_by__isnull=True)
+        if user.is_authenticated:
+            queryset = queryset.annotate(is_favorite=Exists(
+                PassageFavorite.objects.filter(player=user, paragraph_id=OuterRef("pk"))
+            ))
         if self.action == "list":
+            if self.request.query_params.get("favorites") == "true":
+                queryset = queryset.filter(is_favorite=True) if user.is_authenticated else queryset.none()
             search = self.request.query_params.get("search", "").strip()
             if search:
                 queryset = queryset.filter(Q(title__icontains=search) | Q(text__icontains=search))
-        if self.action in ("update", "partial_update", "destroy"):
+        if self.action in ("update", "partial_update", "destroy", "favorite"):
             queryset = queryset.select_related(None).select_for_update()
         return queryset
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=["post", "delete"], serializer_class=serializers.Serializer)
+    @transaction.atomic
+    def favorite(self, request, pk=None):
+        passage = self.get_object()
+        if request.method == "POST":
+            PassageFavorite.objects.get_or_create(player=request.user, paragraph=passage)
+            passage.is_favorite = True
+        else:
+            PassageFavorite.objects.filter(player=request.user, paragraph=passage).delete()
+            passage.is_favorite = False
+        return Response(ParagraphSerializer(passage, context=self.get_serializer_context()).data)
 
     def perform_update(self, serializer):
         if serializer.instance.created_by_id != self.request.user.pk:

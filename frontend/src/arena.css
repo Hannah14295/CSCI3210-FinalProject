@@ -211,6 +211,12 @@
 }
 .arena .room-id { font-size: 14px; font-weight: bold; }
 .arena .room-info { display: grid; overflow-wrap: anywhere; }
+.passage-picker { display: flex; align-items: start; flex-wrap: wrap; gap: 10px; }
+.passage-picker select { flex: 1 1 180px; min-width: 0; }
+.arena .favorite-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.arena .favorite-button.is-favorite { color: #805400; background: #fff4d4; border-color: #d5b665; }
+.arena label.favorites-filter { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.arena .favorites-filter input { width: auto; margin: 0; accent-color: var(--arena-purple); }
 .room-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .arena .button.room-delete-button { color: #9b2637; }
 .arena .room-info > span { color: var(--arena-muted); font-size: 12px; }

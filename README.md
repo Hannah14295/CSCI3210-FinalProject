@@ -24,3 +24,4 @@
 6. Delete rooms
 7. Create new passages
 8. Search passages
+9. Heart favorite passages 

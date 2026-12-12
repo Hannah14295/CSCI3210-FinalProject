@@ -4,6 +4,7 @@ import { describeError, request } from '../api';
 import { messageSchema, pageSchema, paragraphSchema, participantSchema, raceSchema } from '../types';
 import type { Paragraph, Race } from '../types';
 import { Notice } from './Notice';
+import { FavoriteButton } from './FavoriteButton';
 import { filterPassages } from '../passageSearch';
 import { passageDifficulty } from '../passageDifficulty';
 
@@ -14,6 +15,8 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   const [selection, setSelection] = useState('');
   const [difficulty, setDifficulty] = useState('all');
   const [search, setSearch] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
   const [joinId, setJoinId] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -77,8 +80,23 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
     if (race.participants.some(entry => entry.player.id === user?.id)) onEnter(race.id);
     else void act(async () => { await request(`races/${race.id}/join/`, participantSchema, token, { method: 'POST' }); return race.id; });
   }
+  async function toggleFavorite(passage: Paragraph) {
+    setSavingFavorite(true);
+    setError('');
+    try {
+      const updated = await request(`paragraphs/${passage.id}/favorite/`, paragraphSchema, token, {
+        method: passage.is_favorite ? 'DELETE' : 'POST',
+      });
+      setParagraphs(previous => previous.map(item => item.id === updated.id ? updated : item));
+    } catch (problem) {
+      setError(describeError(problem));
+    } finally {
+      setSavingFavorite(false);
+    }
+  }
   const choices = filterPassages(paragraphs, search).filter(
-    passage => difficulty === 'all' || passageDifficulty(passage.text) === difficulty,
+    passage => (!favoritesOnly || passage.is_favorite)
+      && (difficulty === 'all' || passageDifficulty(passage.text) === difficulty),
   );
   const passage = choices.find(item => item.id === Number(selection)) || choices[0];
   const selectedId = passage ? String(passage.id) : '';
@@ -107,12 +125,19 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
           }}>
             <option value="all">All lengths</option><option value="short">Short · up to 300 characters</option><option value="medium">Medium · 301–500 characters</option><option value="long">Long · 501+ characters</option>
           </select>
+          <label className="favorites-filter">
+            <input type="checkbox" checked={favoritesOnly} disabled={busy || savingFavorite} onChange={event => setFavoritesOnly(event.target.checked)} />
+            Favorites only
+          </label>
           <label htmlFor="passage-select">Typing passage</label>
+          <div className="passage-picker">
           <select id="passage-select" value={selectedId} required disabled={loading || busy || !choices.length} onChange={e => setSelection(e.target.value)}>{choices.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select>
+          {passage && <FavoriteButton title={passage.title} favorite={passage.is_favorite} disabled={busy || savingFavorite || refreshing} onClick={() => void toggleFavorite(passage)} />}
+          </div>
           <p className="input-help" id="passage-search-results" role="status">
             {loading ? 'Loading passages…' : `${choices.length} matching ${choices.length === 1 ? 'passage' : 'passages'}`}
           </p>
-          <div className="passage-preview">{loading ? 'Loading passages…' : passage?.text || 'No passages match your search and length filter.'}</div>
+          <div className="passage-preview">{loading ? 'Loading passages…' : passage?.text || (favoritesOnly ? 'No favorites match these filters. Turn off Favorites only to find and star a passage.' : 'No passages match your search and length filter.')}</div>
           <div className="passage-meta"><span>{passage ? Array.from(passage.text).length : 0} characters</span></div>
           <button className="button primary wide" disabled={loading || busy || !passage}>{busy ? 'Please wait…' : 'Create a race →'}</button>
         </form>

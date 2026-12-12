@@ -5,6 +5,7 @@ import { describeError, request } from '../api';
 import { messageSchema, pageSchema, paragraphSchema } from '../types';
 import type { Paragraph } from '../types';
 import { Notice } from './Notice';
+import { FavoriteButton } from './FavoriteButton';
 
 export function MyPassages() {
   const { token } = useAuth();
@@ -15,6 +16,7 @@ export function MyPassages() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [total, setTotal] = useState(0);
   const [hasNext, setHasNext] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -34,7 +36,7 @@ export function MyPassages() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    const params = new URLSearchParams({ mine: 'true', page: String(page), search: searchQuery });
+    const params = new URLSearchParams({ mine: 'true', page: String(page), search: searchQuery, favorites: String(favoritesOnly) });
     request(`paragraphs/?${params}`, pageSchema(paragraphSchema), token, {
       signal: controller.signal,
     }).then(result => {
@@ -47,7 +49,7 @@ export function MyPassages() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [token, page, refresh, searchQuery]);
+  }, [token, page, refresh, searchQuery, favoritesOnly]);
 
   function clearForm() {
     setEditingId(null);
@@ -92,6 +94,28 @@ export function MyPassages() {
       if (editingId === passage.id) clearForm();
       if (passages.length === 1 && page > 1) setPage(previous => previous - 1);
       else setRefresh(previous => previous + 1);
+    } catch (problem) {
+      setError(describeError(problem));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleFavorite(passage: Paragraph) {
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await request(`paragraphs/${passage.id}/favorite/`, paragraphSchema, token, {
+        method: passage.is_favorite ? 'DELETE' : 'POST',
+      });
+      if (favoritesOnly && !updated.is_favorite) {
+        setPassages(previous => previous.filter(item => item.id !== updated.id));
+        setTotal(previous => Math.max(0, previous - 1));
+        if (passages.length === 1 && page > 1) setPage(previous => previous - 1);
+        else setRefresh(previous => previous + 1);
+      } else {
+        setPassages(previous => previous.map(item => item.id === updated.id ? updated : item));
+      }
     } catch (problem) {
       setError(describeError(problem));
     } finally {
@@ -148,6 +172,13 @@ export function MyPassages() {
         </section>
         <section className="panel" aria-labelledby="saved-passages-title">
           <h2 id="saved-passages-title">Your saved passages</h2>
+          <label className="favorites-filter">
+            <input type="checkbox" checked={favoritesOnly} disabled={busy} onChange={event => {
+              setPage(1);
+              setFavoritesOnly(event.target.checked);
+            }} />
+            Favorites only
+          </label>
           <label htmlFor="my-passage-search">Search your passages</label>
           <input
             id="my-passage-search"
@@ -159,7 +190,7 @@ export function MyPassages() {
           />
           {!loading && <p className="input-help" role="status">{total} {searchQuery ? 'matching' : 'saved'} {total === 1 ? 'passage' : 'passages'}</p>}
           {loading ? <p role="status">Loading passages…</p> : passages.length === 0 ? (
-            <p className="muted">{searchQuery ? 'No passages match your search. Try another title or phrase.' : 'No custom passages yet. Create your first one using the form.'}</p>
+            <p className="muted">{favoritesOnly ? 'No favorite passages match these filters. Turn off Favorites only to see your other passages.' : searchQuery ? 'No passages match your search. Try another title or phrase.' : 'No custom passages yet. Create your first one using the form.'}</p>
           ) : (
             <div className="saved-passages-list">
               {passages.map(passage => (
@@ -168,6 +199,7 @@ export function MyPassages() {
                   <p className="muted">{passage.text.length} characters</p>
                   <p className="saved-passage-preview">{passage.text}</p>
                   <div className="passage-library-actions">
+                    <FavoriteButton title={passage.title} favorite={passage.is_favorite} disabled={busy} onClick={() => void toggleFavorite(passage)} />
                     <button type="button" className="button subtle" disabled={busy} onClick={() => {
                       setEditingId(passage.id);
                       setTitle(passage.title);

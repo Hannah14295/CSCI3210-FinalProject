@@ -30,6 +30,26 @@ class Paragraph(models.Model):
     def __str__(self):
         return self.title
 
+class PassageFavorite(models.Model):
+    player = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="passage_favorites",
+    )
+    paragraph = models.ForeignKey(
+        Paragraph,
+        on_delete=models.CASCADE,
+        related_name="favorites",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["player", "paragraph"],
+                name="unique_player_passage_favorite",
+            )
+        ]
 
 class DailyChallenge(models.Model):
     date = models.DateField(unique=True)
