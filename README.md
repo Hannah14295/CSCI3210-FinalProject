@@ -29,3 +29,4 @@
 11. WPM progress chart
 12. CSV progress report
 13. Random passage button
+14. Search room by name or id

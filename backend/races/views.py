@@ -90,6 +90,10 @@ class ParagraphViewSet(ModelViewSet):
         return Response({"detail": "Passage deleted. Existing races and scores are preserved."})
 
 
+class RoomPagination(PageNumberPagination):
+    page_size = 10
+
+
 class RaceViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
@@ -98,11 +102,37 @@ class RaceViewSet(
 ):
     serializer_class = RaceSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = RoomPagination
     queryset = (
         Race.objects.filter(is_deleted=False)
         .select_related("host", "paragraph")
         .prefetch_related("participants__player")
     )
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+
+        if self.action == "list":
+            search = self.request.query_params.get("search", "").strip()
+
+            if search:
+                matches = (
+                    Q(name__icontains=search)
+                    | Q(name="", host__username__icontains=search)
+                )
+                room_id = search.removeprefix("#")
+
+                if (
+                    room_id.isascii()
+                    and room_id.isdecimal()
+                    and len(room_id) <= 18
+                ):
+                    matches = matches | Q(pk=int(room_id))
+
+                queryset = queryset.filter(matches)
+
+        return queryset
+
 
     def get_serializer_class(self):
         if self.action == "rename":

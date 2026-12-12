@@ -13,6 +13,12 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
   const { token, user } = useAuth();
   const [paragraphs, setParagraphs] = useState<Paragraph[]>([]);
   const [races, setRaces] = useState<Race[]>([]);
+  const [roomSearch, setRoomSearch] = useState('');
+  const [roomPage, setRoomPage] = useState(1);
+  const [roomCount, setRoomCount] = useState(0);
+  const [moreRooms, setMoreRooms] = useState(false);
+  const [loadingRooms, setLoadingRooms] = useState(true);
+  const [roomError, setRoomError] = useState('');
   const [selection, setSelection] = useState('');
   const [difficulty, setDifficulty] = useState('all');
   const [search, setSearch] = useState('');
@@ -40,11 +46,8 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
         page++;
       }
     }
-    Promise.all([
-      loadPassages(),
-      request('races/', pageSchema(raceSchema), token, { signal: controller.signal }),
-    ]).then(([passages, rooms]) => {
-      setParagraphs(passages); setRaces(rooms.results.slice(0, 10));
+    loadPassages().then(passages => {
+      setParagraphs(passages);
       setSelection(previous => passages.some(passage => String(passage.id) === previous)
         ? previous : String(passages[0]?.id || ''));
     }).catch(problem => { if (!controller.signal.aborted) setError(describeError(problem)); })
@@ -56,6 +59,23 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
       });
     return () => controller.abort();
   }, [token, refresh]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingRooms(true);
+    setRoomError('');
+    const timer = window.setTimeout(() => {
+      request(`races/?search=${encodeURIComponent(roomSearch.trim())}&page=${roomPage}`,
+        pageSchema(raceSchema), token, { signal: controller.signal })
+        .then(rooms => {
+          setRaces(rooms.results);
+          setRoomCount(rooms.count);
+          setMoreRooms(rooms.next !== null);
+        })
+        .catch(problem => { if (!controller.signal.aborted) setRoomError(describeError(problem)); })
+        .finally(() => { if (!controller.signal.aborted) setLoadingRooms(false); });
+    }, roomSearch ? 250 : 0);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [token, refresh, roomSearch, roomPage]);
   async function act(action: () => Promise<number>) {
     setBusy(true); setError('');
     try { onEnter(await action()); }
@@ -69,6 +89,7 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
     try {
       await request(`races/${race.id}/`, messageSchema, token, { method: 'DELETE' });
       setRaces(previous => previous.filter(room => room.id !== race.id));
+      setRoomPage(1);
       setRefresh(previous => previous + 1);
     } catch (problem) {
       setError(describeError(problem));
@@ -165,8 +186,14 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
         }}><label htmlFor="join-id">Race ID</label><input id="join-id" type="number" min="1" step="1" placeholder="e.g. 12" required value={joinId} onChange={e => setJoinId(e.target.value)} /><button className="button primary wide" disabled={busy}>Join room →</button></form>
       </section>
     </div>
-    <section className="rooms-section"><div className="section-heading"><div><h2>Last 10 rooms</h2></div><button className="button subtle" disabled={loading || refreshing || busy} onClick={() => setRefresh(value => value + 1)}>{refreshing ? '↻ Refreshing…' : '↻ Refresh'}</button></div>
-      {loading ? <p className="muted" role="status">Loading rooms…</p> : !races.length ? <div className="empty">The track is quiet. Create the first race.</div> : <div className="rooms-list">{races.map(race => {
+    <section className="rooms-section"><div className="section-heading"><div><h2>{roomSearch.trim() ? 'Room search results' : 'Last 10 rooms'}</h2></div><button className="button subtle" disabled={loadingRooms || refreshing || busy} onClick={() => setRefresh(value => value + 1)}>{loadingRooms || refreshing ? '↻ Refreshing…' : '↻ Refresh'}</button></div>
+      <label htmlFor="room-search">Search rooms</label>
+      <input id="room-search" type="search" placeholder="Search by room name or ID" value={roomSearch}
+        onChange={event => { setRoomSearch(event.target.value); setRoomPage(1); }} />
+      <Notice message={roomError} />
+      {loadingRooms && <p className="muted" role="status">Loading rooms…</p>}
+      {!loadingRooms && !roomError && roomSearch.trim() && <p className="input-help" role="status">{roomCount} matching {roomCount === 1 ? 'room' : 'rooms'}</p>}
+      {!loadingRooms && !roomError && !races.length ? <div className="empty">{roomSearch.trim() ? 'No rooms match your search.' : 'The track is quiet. Create the first race.'}</div> : <div className="rooms-list" aria-busy={loadingRooms}>{races.map(race => {
         const joined = race.participants.some(entry => entry.player.id === user?.id);
         return (
           <div className="room-row" key={race.id}>
@@ -200,6 +227,11 @@ export function Lobby({ onEnter }: { onEnter: (id: number) => void }) {
           </div>
         );
       })}</div>}
+      {roomSearch.trim() && !roomError && (moreRooms || roomPage > 1) && <div className="progress-actions">
+        <button type="button" className="button subtle" disabled={loadingRooms || roomPage === 1} onClick={() => setRoomPage(page => page - 1)}>Previous</button>
+        <span>Page {roomPage}</span>
+        <button type="button" className="button subtle" disabled={loadingRooms || !moreRooms} onClick={() => setRoomPage(page => page + 1)}>Next</button>
+      </div>}
     </section>
   </div>;
 }
