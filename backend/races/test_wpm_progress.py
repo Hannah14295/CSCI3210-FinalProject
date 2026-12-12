@@ -1,4 +1,6 @@
 from datetime import timedelta
+import csv
+import io
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -54,3 +56,36 @@ class WpmProgressTests(APITestCase):
         second = self.run_for(self.player, finished_at=now)
         rows = self.client.get(reverse("wpm-progress")).json()["results"]
         self.assertEqual([row["id"] for row in rows], [first.pk, second.pk])
+
+    def csv_rows(self, response):
+        return list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
+
+    def test_csv_requires_authentication_and_empty_history_has_headers(self):
+        response = self.client.get(reverse("race-history-csv"), HTTP_ACCEPT="*/*")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        self.assertIn('filename="race-history.csv"', response["Content-Disposition"])
+        self.assertEqual(len(self.csv_rows(response)), 1)
+        self.client.force_authenticate(None)
+        response = self.client.get(reverse("race-history-csv"), HTTP_ACCEPT="*/*")
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("detail", response.json())
+
+    def test_csv_exports_only_own_completed_scores_with_deleted_rooms(self):
+        saved = self.run_for(self.player, race=self.race, accuracy="98.25")
+        self.run_for(self.other)
+        self.run_for(self.player, finished_at=None)
+        self.run_for(self.player, wpm=None)
+        self.run_for(self.player, elapsed_seconds=0)
+        response = self.client.get(reverse("race-history-csv"), {"player": self.other.pk})
+        rows = self.csv_rows(response)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1], [str(saved.pk), str(self.race.pk), saved.finished_at.isoformat(), "42.50", "98.25", "30.000000"])
+
+    def test_csv_contains_full_history_chronologically_and_blank_missing_accuracy(self):
+        now = timezone.now()
+        runs = [self.run_for(self.player, finished_at=now + timedelta(minutes=i)) for i in range(52)]
+        rows = self.csv_rows(self.client.get(reverse("race-history-csv")))
+        self.assertEqual(len(rows), 53)
+        self.assertEqual([int(row[0]) for row in rows[1:]], [run.pk for run in runs])
+        self.assertEqual(rows[1][4], "")

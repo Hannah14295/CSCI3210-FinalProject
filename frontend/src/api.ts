@@ -5,6 +5,36 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+export async function downloadRaceHistory(token: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl('race-history/csv/'), {
+      credentials: 'omit',
+      // The endpoint returns a CSV file on success and JSON for API errors.
+      headers: { Accept: '*/*', Authorization: `Token ${token}` },
+    });
+  } catch {
+    throw new ApiError(0, 'Cannot reach the game server. Please try again.');
+  }
+  if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null);
+    throw new ApiError(response.status, response.status >= 500
+      ? 'The server could not export your history. Please try again.'
+      : describeError(data || `Download failed (${response.status}).`));
+  }
+  if (!response.headers.get('Content-Type')?.includes('text/csv')) {
+    throw new ApiError(0, 'The server returned an unexpected file. Please try again.');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'race-history.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function describeError(value: unknown): string {
   if (value instanceof Error) return value.message;
   if (typeof value === 'string') return value;

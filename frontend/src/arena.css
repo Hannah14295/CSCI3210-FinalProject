@@ -470,12 +470,16 @@
   .race-room .racer-progress { gap: 8px; }
 }
 .wpm-chart-panel { padding: 24px; }
+.progress-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.wpm-progress > .section-heading { flex-wrap: wrap; gap: 16px; }
 .wpm-chart-scroll { overflow-x: auto; }
 .wpm-chart { width: 100%; min-width: 520px; height: auto; display: block; }
 .wpm-grid { stroke: #ded9ec; stroke-width: 1; }
 .wpm-axis-label { fill: #625780; font-size: 14px; }
 .wpm-line { fill: none; stroke: #784393; stroke-width: 3; stroke-linejoin: round; }
 .wpm-point { fill: #784393; stroke: white; stroke-width: 2; cursor: pointer; }
-.wpm-point:hover, .wpm-point:focus { fill: #e9325a; stroke: #493a76; outline: none; }
+.wpm-point:hover { fill: #2563eb; stroke: #493a76; }
+.wpm-point:focus { outline: none; }
+.wpm-point:focus-visible { stroke: #2563eb; stroke-width: 3; }
 .wpm-selected { padding: 12px 0; color: #493a76; }
 .wpm-chart-panel summary { cursor: pointer; margin: 12px 0; }

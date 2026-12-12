@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth';
-import { describeError, request } from '../api';
+import { describeError, downloadRaceHistory, request } from '../api';
 import { wpmProgressSchema } from '../types';
 import type { WpmResult } from '../types';
 import { Notice } from './Notice';
@@ -14,7 +14,18 @@ export function WpmProgress() {
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+
+  async function exportHistory() {
+    if (!token) return;
+    setDownloading(true);
+    setDownloadError('');
+    try { await downloadRaceHistory(token); }
+    catch (problem) { setDownloadError(describeError(problem)); }
+    finally { setDownloading(false); }
+  }
 
   useEffect(() => {
     if (selected !== null) dialog.current?.showModal();
@@ -47,9 +58,15 @@ export function WpmProgress() {
     <section className="arena wpm-progress" aria-labelledby="progress-title">
       <div className="section-heading">
         <div><h1 id="progress-title">Your WPM progress</h1><p className="muted">Your last 50 completed races, from oldest to newest.</p></div>
-        <button className="button subtle" disabled={loading} onClick={() => setRefresh(value => value + 1)}>{loading ? '↻ Refreshing…' : '↻ Refresh'}</button>
+        <div className="progress-actions">
+          <button type="button" className="button subtle" disabled={downloading || !token} onClick={() => void exportHistory()}>
+            {downloading ? 'Downloading…' : 'Download history as CSV'}
+          </button>
+          <button className="button subtle" disabled={loading} onClick={() => setRefresh(value => value + 1)}>{loading ? '↻ Refreshing…' : '↻ Refresh'}</button>
+        </div>
       </div>
       <Notice message={error} />
+      <Notice message={downloadError} />
       <div className="panel wpm-chart-panel" aria-busy={loading}>
         {loading ? <p role="status">Loading your progress…</p>
           : error ? <p>Use Refresh to try again.</p>

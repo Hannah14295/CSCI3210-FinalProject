@@ -1,3 +1,7 @@
+import csv
+from datetime import timezone as datetime_timezone
+
+from django.http import HttpResponse
 from rest_framework import mixins, serializers, status
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -196,6 +200,51 @@ class LeaderboardViewSet(mixins.ListModelMixin, GenericViewSet):
         return queryset.annotate(
             rank=Window(expression=RowNumber(), order_by=ordering),
         ).order_by(*fields)
+
+
+class RaceHistoryCsvView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        response = HttpResponse(
+            content_type="text/csv; charset=utf-8"
+        )
+        response["Content-Disposition"] = (
+            'attachment; filename="race-history.csv"'
+        )
+        response["Cache-Control"] = "private, no-store"
+        response.write("\ufeff")
+
+        writer = csv.writer(response)
+        writer.writerow([
+            "Result ID",
+            "Race ID",
+            "Finished at (UTC)",
+            "WPM",
+            "Accuracy (%)",
+            "Elapsed seconds",
+        ])
+
+        runs = RaceParticipant.objects.filter(
+            player=request.user,
+            finished_at__isnull=False,
+            wpm__isnull=False,
+            elapsed_seconds__gt=0,
+        ).order_by("finished_at", "id")
+
+        for run in runs.iterator():
+            writer.writerow([
+                run.pk,
+                run.race_id,
+                run.finished_at.astimezone(
+                    datetime_timezone.utc
+                ).isoformat(),
+                run.wpm,
+                run.accuracy if run.accuracy is not None else "",
+                run.elapsed_seconds,
+            ])
+
+        return response
 
 
 class WpmProgressView(APIView):
